@@ -8,11 +8,10 @@ from sklearn.metrics import f1_score, classification_report
 # 1. Загрузка данных
 print("Загружаем данные...")
 try:
-    df = pd.read_csv('Dataset.csv')
-    slang_df = pd.read_csv('slang_dict.csv')
+    df = pd.read_csv('data/Dataset.csv')
+    slang_df = pd.read_csv('data/slang_dict.csv')
 except FileNotFoundError:
-    print("ОШИБКА: Файлы Dataset.csv или slang_dict.csv не найдены в папке проекта!")
-    print("Пожалуйста, перетащи их в папку pythonProject1 в левом меню.")
+    print("ОШИБКА: Файлы data/Dataset.csv или data/slang_dict.csv не найдены!")
     exit()
 
 # Создаем словарь из DataFrame

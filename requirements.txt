@@ -4,3 +4,6 @@ matplotlib
 joblib
 pymorphy3
 streamlit
+fastapi
+uvicorn
+pydantic

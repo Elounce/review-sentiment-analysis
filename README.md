@@ -52,6 +52,7 @@ project/
 ├── app/
 │   └── streamlit_app.py        # Основной веб-интерфейс на Streamlit
 ├── data/
+│   ├── external_corpus.csv     # Сбалансированный корпус (RuReviews + RuSentiTweet, 12 000 записей)
 │   ├── reviews.csv             # Базовый набор отзывов с разметкой
 │   ├── Dataset.csv             # Расширенный набор данных (600 записей)
 │   ├── extra_sentiment.csv     # Корпус типовых паттернов (отрицания, брак, рекомендации)
@@ -65,18 +66,27 @@ project/
 │   └── 04_datasets.md          # Источники датасетов и правила подготовки данных
 ├── models/
 │   ├── nb_model.pkl            # Обученные веса Complement Naive Bayes
-│   └── vectorizer.pkl          # Обученный TF-IDF векторизатор
+│   ├── vectorizer.pkl          # Обученный TF-IDF векторизатор
+│   ├── metadata.json           # Метрики честной 10-Fold CV и матрица ошибок
+│   └── benchmark.json          # Результаты сравнения 7 алгоритмов (F1, скорость, размер)
 ├── reports/                    # Графики распределения классов и облака слов
 ├── src/
+│   ├── api/
+│   │   └── main.py             # REST API сервис на FastAPI
+│   ├── core/                   # Независимое ML-ядро (engine, preprocess, schemas, trainer)
 │   ├── experiments/            # Экспериментальные и диагностические скрипты
+│   │   ├── benchmark.py        # Сравнительный бенчмарк 7 классификаторов
 │   │   ├── diagnose.py         # Проверка функции очистки текста
 │   │   ├── diagnose_cv.py      # Оценка качества кросс-валидацией (LogisticRegression)
 │   │   ├── logreg_baseline.py  # Бейзлайн на логистической регрессии со словарем сленга
 │   │   ├── train_binary.py     # Эксперимент с бинарной классификацией (pos/neg)
 │   │   └── tune_alpha.py       # Подбор гиперпараметра сглаживания alpha
-│   ├── preprocess.py           # Модуль очистки, лемматизации и нормализации сленга
-│   └── train.py                # Основной скрипт обучения на объединенном датасете
-├── requirements.txt            # Зависимости проекта
+│   ├── prepare_data.py         # Загрузка и балансировка RuReviews и RuSentiTweet
+│   ├── preprocess.py           # Точка обратной совместимости для очистки текста
+│   └── train.py                # CLI-скрипт обучения модели на объединенном датасете
+├── tests/                      # Автотесты ядра и FastAPI (pytest)
+├── requirements.txt            # Основные зависимости проекта
+├── requirements-dev.txt        # Зависимости для разработки и тестирования
 ├── .gitignore                  # Настройки исключений Git
 ├── ROADMAP.md                  # Детальный план развития и масштабирования
 ├── LICENSE                     # Лицензия MIT
@@ -175,6 +185,7 @@ pip install -r requirements.txt
 
 | Файл | Назначение |
 |---|---|
+| `src/experiments/benchmark.py` | Сравнительный бенчмарк 7 алгоритмов (F1-macro, точность, скорость на 1k сообщ., размер). |
 | `src/experiments/tune_alpha.py` | Подбор коэффициента сглаживания Лапласа $\alpha \in [0.01, 2.0]$. |
 | `src/experiments/train_binary.py` | Обучение бинарного классификатора (только positive / negative) с выводом ошибок. |
 | `src/experiments/logreg_baseline.py` | Альтернативный бейзлайн на логистической регрессии со словарем сленга. |

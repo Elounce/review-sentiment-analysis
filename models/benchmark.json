@@ -1,0 +1,73 @@
+{
+  "generated_at": "2026-12-03T19:15:31.232556+00:00",
+  "dataset_size": 12716,
+  "cv_folds": 5,
+  "preprocessing_profile": "nb_default",
+  "max_features": 15000,
+  "min_df": 2,
+  "results": [
+    {
+      "model": "LogisticRegression (C=1.0)",
+      "f1_macro_mean": 0.6665,
+      "f1_macro_std": 0.0026,
+      "accuracy_mean": 0.6644,
+      "fit_time_sec": 3.661,
+      "infer_1000_ms": 95.86,
+      "clf_size_kb": 352.6
+    },
+    {
+      "model": "SGDClassifier (log_loss)",
+      "f1_macro_mean": 0.6665,
+      "f1_macro_std": 0.0034,
+      "accuracy_mean": 0.6655,
+      "fit_time_sec": 1.682,
+      "infer_1000_ms": 43.86,
+      "clf_size_kb": 352.7
+    },
+    {
+      "model": "MultinomialNB (alpha=0.5)",
+      "f1_macro_mean": 0.6583,
+      "f1_macro_std": 0.0055,
+      "accuracy_mean": 0.6574,
+      "fit_time_sec": 1.222,
+      "infer_1000_ms": 46.55,
+      "clf_size_kb": 704.0
+    },
+    {
+      "model": "BernoulliNB (alpha=0.5)",
+      "f1_macro_mean": 0.6469,
+      "f1_macro_std": 0.0092,
+      "accuracy_mean": 0.6482,
+      "fit_time_sec": 1.452,
+      "infer_1000_ms": 62.81,
+      "clf_size_kb": 704.0
+    },
+    {
+      "model": "ComplementNB (alpha=1.0)",
+      "f1_macro_mean": 0.6468,
+      "f1_macro_std": 0.0051,
+      "accuracy_mean": 0.6518,
+      "fit_time_sec": 2.238,
+      "infer_1000_ms": 45.35,
+      "clf_size_kb": 821.2
+    },
+    {
+      "model": "ComplementNB (alpha=0.5)",
+      "f1_macro_mean": 0.6455,
+      "f1_macro_std": 0.007,
+      "accuracy_mean": 0.6507,
+      "fit_time_sec": 1.669,
+      "infer_1000_ms": 44.59,
+      "clf_size_kb": 821.2
+    },
+    {
+      "model": "LinearSVC (C=1.0)",
+      "f1_macro_mean": 0.6436,
+      "f1_macro_std": 0.004,
+      "accuracy_mean": 0.6431,
+      "fit_time_sec": 2.16,
+      "infer_1000_ms": 45.64,
+      "clf_size_kb": 352.4
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+from functools import lru_cache
 from pathlib import Path
 import re
 from typing import Dict, Literal, Optional, Tuple
@@ -16,9 +17,16 @@ _slang_dict: Optional[Dict[str, Tuple[str, str]]] = None
 _URL_RE = re.compile(r"http\S+|www\.\S+", re.IGNORECASE)
 _HTML_RE = re.compile(r"<.*?>")
 _EMAIL_RE = re.compile(r"\S+@\S+")
+_MENTION_RE = re.compile(r"@\w+")
 _NON_ALPHA_RE = re.compile(r"[^а-яёa-z\s]")
 _WHITESPACE_RE = re.compile(r"\s+")
 _NEGATIONS = {"не", "нет", "ни"}
+
+
+@lru_cache(maxsize=50000)
+def _lemmatize_word(word: str) -> str:
+    """Кэшированная лемматизация отдельного слова через pymorphy3."""
+    return _morph.parse(word)[0].normal_form
 
 
 def get_slang_dict(slang_path: Optional[Path] = None) -> Dict[str, Tuple[str, str]]:
@@ -102,6 +110,7 @@ def clean(text: str, profile: PreprocessingProfile = "nb_default") -> str:
         raise ValueError(f"Неизвестный профиль предобработки: {profile}")
 
     lowered = raw.lower()
+    lowered = _MENTION_RE.sub(" ", lowered)
     with_slang = normalize_slang(lowered)
     cleaned = _strip_technical_noise(with_slang)
     cleaned = _NON_ALPHA_RE.sub(" ", cleaned)
@@ -110,7 +119,7 @@ def clean(text: str, profile: PreprocessingProfile = "nb_default") -> str:
     if not cleaned:
         return ""
 
-    lemmas = [_morph.parse(w)[0].normal_form for w in cleaned.split()]
+    lemmas = [_lemmatize_word(w) for w in cleaned.split()]
 
     result = []
     i = 0

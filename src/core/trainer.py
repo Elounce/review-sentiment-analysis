@@ -19,7 +19,13 @@ DEFAULT_MODELS_DIR = PROJECT_ROOT / "models"
 
 def load_all_data(data_dir: Path = DEFAULT_DATA_DIR) -> pd.DataFrame:
     """Загружает, объединяет и дедуплицирует доступные датасеты и пользовательский фидбек."""
-    sources = ["reviews.csv", "Dataset.csv", "extra_sentiment.csv", "feedback.csv"]
+    sources = [
+        "external_corpus.csv",
+        "reviews.csv",
+        "Dataset.csv",
+        "extra_sentiment.csv",
+        "feedback.csv",
+    ]
     dfs: List[pd.DataFrame] = []
 
     for filename in sources:
@@ -47,7 +53,8 @@ def train_model(
     models_dir: Path = DEFAULT_MODELS_DIR,
     preprocessing_profile: PreprocessingProfile = "nb_default",
     alpha: float = 0.5,
-    max_features: int = 5000,
+    max_features: int = 15000,
+    min_df: Optional[int] = None,
     n_splits: int = 10,
     random_state: int = 42,
 ) -> Tuple[ComplementNB, TfidfVectorizer, Dict[str, object]]:
@@ -73,10 +80,12 @@ def train_model(
     print(f"\nИтоговый датасет: {len(df)} уникальных записей")
     print(f"Распределение классов: {class_distribution}")
 
+    resolved_min_df = min_df if min_df is not None else (2 if len(df) >= 2000 else 1)
+
     vectorizer_params = {
         "max_features": max_features,
         "ngram_range": [1, 2],
-        "min_df": 1,
+        "min_df": resolved_min_df,
         "sublinear_tf": True,
     }
 
@@ -86,7 +95,7 @@ def train_model(
             TfidfVectorizer(
                 max_features=max_features,
                 ngram_range=(1, 2),
-                min_df=1,
+                min_df=resolved_min_df,
                 sublinear_tf=True,
             ),
         ),

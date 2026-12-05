@@ -1,58 +1,58 @@
 {
-  "trained_at": "2026-12-03T10:24:01.865894+00:00",
+  "trained_at": "2026-12-03T19:13:16.877794+00:00",
   "algorithm": "ComplementNB",
   "alpha": 0.5,
   "preprocessing_profile": "nb_default",
   "vectorizer_params": {
-    "max_features": 5000,
+    "max_features": 15000,
     "ngram_range": [
       1,
       2
     ],
-    "min_df": 1,
+    "min_df": 2,
     "sublinear_tf": true
   },
-  "vocab_size": 3996,
-  "dataset_size": 719,
+  "vocab_size": 15000,
+  "dataset_size": 12716,
   "class_distribution": {
-    "negative": 279,
-    "neutral": 221,
-    "positive": 219
+    "negative": 4278,
+    "neutral": 4221,
+    "positive": 4217
   },
   "cv_folds": 10,
   "cv_random_state": 42,
-  "cv_f1_macro_mean": 0.8359,
-  "cv_f1_macro_std": 0.036,
+  "cv_f1_macro_mean": 0.6457,
+  "cv_f1_macro_std": 0.0138,
   "cv_fold_scores": [
-    0.8599,
-    0.8749,
-    0.7899,
-    0.8264,
-    0.83,
-    0.8654,
-    0.7622,
-    0.8177,
-    0.8747,
-    0.8578
+    0.6642,
+    0.617,
+    0.6493,
+    0.6551,
+    0.6441,
+    0.6446,
+    0.6582,
+    0.6286,
+    0.6382,
+    0.6574
   ],
   "per_class_metrics": {
     "negative": {
-      "precision": 0.8988,
-      "recall": 0.828,
-      "f1": 0.8619,
-      "support": 279
+      "precision": 0.6307,
+      "recall": 0.7043,
+      "f1": 0.6655,
+      "support": 4278
     },
     "neutral": {
-      "precision": 0.8009,
-      "recall": 0.819,
-      "f1": 0.8098,
-      "support": 221
+      "precision": 0.5822,
+      "recall": 0.4767,
+      "f1": 0.5242,
+      "support": 4221
     },
     "positive": {
-      "precision": 0.8051,
-      "recall": 0.8676,
-      "f1": 0.8352,
-      "support": 219
+      "precision": 0.7254,
+      "recall": 0.7712,
+      "f1": 0.7476,
+      "support": 4217
     }
   },
   "confusion_matrix_labels": [
@@ -62,19 +62,19 @@
   ],
   "confusion_matrix": [
     [
-      231,
-      29,
-      19
+      3013,
+      932,
+      333
     ],
     [
-      13,
-      181,
-      27
+      1311,
+      2012,
+      898
     ],
     [
-      13,
-      16,
-      190
+      453,
+      512,
+      3252
     ]
   ]
 }

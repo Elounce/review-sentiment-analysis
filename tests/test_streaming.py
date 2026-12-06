@@ -611,7 +611,7 @@ def test_stream_pipeline_filters_english_emotes_applies_threshold_and_records_in
         _raw_msg("PogChamp LUL", 1.0, author="viewer2", source="twitch"),
         _raw_msg("😂🔥", 2.0, author="viewer3", source="twitch"),
         _raw_msg("отличный стрим KEKW", 3.0, author="viewer4", source="twitch"),
-        _raw_msg("Всем привет, ждём начала доклада.", 4.0, author="viewer5", source="twitch"),
+        _raw_msg("Всем привет, трансляция уже началась?", 4.0, author="viewer5", source="twitch"),
         _raw_msg("KEKW", 4.5, author="viewer6", source="twitch"),  # dropped by FloodFilter, MUST stay in raw log!
     ]
 
@@ -637,9 +637,9 @@ def test_stream_pipeline_filters_english_emotes_applies_threshold_and_records_in
     assert by_text["отличный стрим KEKW"].scoring_note is None
 
     # Low-confidence Russian question falls back cleanly to neutral
-    assert by_text["Всем привет, ждём начала доклада."].label == "neutral"
-    assert by_text["Всем привет, ждём начала доклада."].sentiment_score == 0.0
-    assert by_text["Всем привет, ждём начала доклада."].scoring_note == "low_confidence"
+    assert by_text["Всем привет, трансляция уже началась?"].label == "neutral"
+    assert by_text["Всем привет, трансляция уже началась?"].sentiment_score == 0.0
+    assert by_text["Всем привет, трансляция уже началась?"].scoring_note == "low_confidence"
 
     # Enable autosave mid-session and verify backfill writes ALL 6 raw untouched messages
     pipeline.set_log_path(log_file, backfill_existing=True)
@@ -659,3 +659,38 @@ def test_stream_pipeline_filters_english_emotes_applies_threshold_and_records_in
     assert "отличный стрим KEKW" in csv_text
     assert "non_russian" in csv_text
     assert "low_confidence" in csv_text
+
+
+def test_stream_pipeline_exclude_non_russian_from_sentiment_keeps_velocity(tmp_path):
+    engine = SentimentEngine(feedback_path=tmp_path / "feedback.csv")
+    pipeline = StreamPipeline(
+        engine=engine,
+        scoring_config=StreamScoringConfig(
+            ignore_latin_tokens=True,
+            min_confidence=0.42,
+            non_russian_policy="exclude_from_sentiment",
+        ),
+    )
+
+    batch = [
+        _raw_msg("KEKW", 0.0, author="u1", source="twitch"),
+        _raw_msg("PogChamp LUL", 1.0, author="u2", source="twitch"),
+        _raw_msg("LULW", 2.0, author="u3", source="twitch"),
+        _raw_msg("Товар супер, всё очень понравилось!", 3.0, author="u4", source="twitch"),
+        _raw_msg("Отличный стрим, шикарное качество!", 4.0, author="u5", source="twitch"),
+    ]
+    snap = pipeline.ingest(batch)
+
+    assert snap.summary.accepted_count == 5
+    assert snap.summary.non_russian_count == 3
+    assert snap.latest_point is not None
+    # Velocity counts ALL 5 messages, not just the 2 Russian ones
+    assert snap.latest_point.message_count == 5
+    assert snap.latest_point.messages_per_sec == pytest.approx(5 / 10.0)
+    # Sentiment index reflects ONLY the 2 Russian positive messages without 0.0 dilution
+    assert snap.summary.avg_sentiment_index > 0.4
+    assert snap.latest_point.sentiment_index > 0.4
+    assert snap.latest_point.positive_ratio == pytest.approx(1.0)
+    by_text = {m.text: m for m in snap.recent_messages}
+    assert by_text["KEKW"].exclude_from_sentiment is True
+    assert by_text["Товар супер, всё очень понравилось!"].exclude_from_sentiment is False

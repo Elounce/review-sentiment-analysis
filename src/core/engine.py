@@ -6,6 +6,7 @@ import time
 from typing import Dict, List, Optional, Sequence, Union
 
 import joblib
+import numpy as np
 import pandas as pd
 
 from .preprocess import PROJECT_ROOT, PreprocessingProfile, clean
@@ -15,6 +16,7 @@ from .schemas import (
     ModelInfoResponse,
     PredictionResult,
 )
+from .trainer import compute_vocab_size
 
 DEFAULT_MODEL_PATH = PROJECT_ROOT / "models" / "nb_model.pkl"
 DEFAULT_VECTORIZER_PATH = PROJECT_ROOT / "models" / "vectorizer.pkl"
@@ -37,13 +39,14 @@ class SentimentEngine:
         vectorizer_path: Path = DEFAULT_VECTORIZER_PATH,
         metadata_path: Path = DEFAULT_METADATA_PATH,
         feedback_path: Path = DEFAULT_FEEDBACK_PATH,
-        preprocessing_profile: PreprocessingProfile = "nb_default",
+        preprocessing_profile: Optional[PreprocessingProfile] = None,
     ) -> None:
         self.model_path = Path(model_path)
         self.vectorizer_path = Path(vectorizer_path)
         self.metadata_path = Path(metadata_path)
         self.feedback_path = Path(feedback_path)
-        self.preprocessing_profile: PreprocessingProfile = preprocessing_profile
+        self._explicit_profile = preprocessing_profile is not None
+        self.preprocessing_profile: PreprocessingProfile = preprocessing_profile or "nb_default"
 
         self._lock = threading.RLock()
         self.model = None
@@ -78,6 +81,11 @@ class SentimentEngine:
             else:
                 self.metadata = None
 
+            if not self._explicit_profile and isinstance(self.metadata, dict):
+                meta_profile = self.metadata.get("preprocessing_profile")
+                if meta_profile in ("nb_default", "minimal"):
+                    self.preprocessing_profile = meta_profile
+
             return True
 
     def _ensure_loaded(self) -> None:
@@ -92,6 +100,34 @@ class SentimentEngine:
             return item
         return MessageInput(text=str(item))
 
+    @staticmethod
+    def _extract_class_weights(estimator, class_idx: int) -> Optional[np.ndarray]:
+        """Извлекает вектор весов признаков для линейных, байесовских, калиброванных и ансамблевых моделей."""
+        if hasattr(estimator, "feature_log_prob_"):
+            return np.asarray(estimator.feature_log_prob_[class_idx], dtype=float)
+        if hasattr(estimator, "coef_"):
+            coef = np.asarray(estimator.coef_, dtype=float)
+            return coef[class_idx] if coef.shape[0] > 1 else coef[0]
+        if hasattr(estimator, "calibrated_classifiers_") and estimator.calibrated_classifiers_:
+            collected = []
+            for cal in estimator.calibrated_classifiers_:
+                inner = getattr(cal, "estimator", None) or getattr(cal, "base_estimator", None)
+                if inner is not None:
+                    w = SentimentEngine._extract_class_weights(inner, class_idx)
+                    if w is not None:
+                        collected.append(w)
+            if collected:
+                return np.mean(collected, axis=0)
+        if hasattr(estimator, "estimators_") and estimator.estimators_:
+            collected = []
+            for inner in estimator.estimators_:
+                w = SentimentEngine._extract_class_weights(inner, class_idx)
+                if w is not None:
+                    collected.append(w)
+            if collected:
+                return np.mean(collected, axis=0)
+        return None
+
     def explain_vector(self, x_row, pred_class: str, top_n: int = 3) -> List[str]:
         """Возвращает ключевые токены, оказавшие наибольшее влияние на выбор класса."""
         with self._lock:
@@ -104,24 +140,28 @@ class SentimentEngine:
                 return []
             class_idx = classes.index(pred_class)
 
+            class_weights = self._extract_class_weights(self.model, class_idx)
+            if class_weights is None:
+                return []
+
             coo = x_row.tocoo()
             words = self.vectorizer.get_feature_names_out()
 
-            weights = []
-            if hasattr(self.model, "feature_log_prob_"):
-                class_weights = self.model.feature_log_prob_[class_idx]
-            elif hasattr(self.model, "coef_"):
-                coef = self.model.coef_
-                class_weights = coef[class_idx] if coef.shape[0] > 1 else coef[0]
-            else:
-                return []
-
+            word_weights = []
+            char_weights = []
             for col, val in zip(coo.col, coo.data):
+                raw_name = str(words[col])
                 score = float(class_weights[col] * val)
-                weights.append((str(words[col]), score))
+                if raw_name.startswith("char__"):
+                    char_weights.append((raw_name[6:], score))
+                elif raw_name.startswith("word__"):
+                    word_weights.append((raw_name[6:], score))
+                else:
+                    word_weights.append((raw_name, score))
 
-            weights.sort(key=lambda pair: pair[1], reverse=True)
-            return [token.replace("не_", "не ") for token, _ in weights[:top_n]]
+            chosen = word_weights if word_weights else char_weights
+            chosen.sort(key=lambda pair: pair[1], reverse=True)
+            return [token.replace("не_", "не ") for token, _ in chosen[:top_n]]
 
     def explain(self, text: str, pred_class: Optional[str] = None, top_n: int = 3) -> List[str]:
         """Извлекает ключевые слова-триггеры для переданного исходного текста."""
@@ -225,7 +265,7 @@ class SentimentEngine:
                 return ModelInfoResponse(model_loaded=False, feedback_count=feedback_count)
 
             classes = [str(c) for c in self.model.classes_]
-            vocab_size = len(self.vectorizer.vocabulary_) if hasattr(self.vectorizer, "vocabulary_") else 0
+            vocab_size = compute_vocab_size(self.vectorizer)
             meta = self.metadata or {}
 
             return ModelInfoResponse(

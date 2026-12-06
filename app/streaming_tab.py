@@ -3,7 +3,7 @@ import html
 from pathlib import Path
 import tempfile
 import time
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
@@ -20,6 +20,7 @@ from src.streaming import (
     ConnectorDependencyError,
     ConnectorError,
     FloodFilterConfig,
+    NonRussianPolicy,
     ReplayConnector,
     ScoredStreamMessage,
     SpikeDetectorConfig,
@@ -88,28 +89,23 @@ def _create_pipeline(
     engine: SentimentEngine,
     window_seconds: float,
     step_seconds: float,
-    apply_flood_filter: bool,
-    max_identical_global: int,
-    ignore_latin_tokens: bool,
-    min_confidence: float,
+    flood_config: FloodFilterConfig,
+    spike_config: SpikeDetectorConfig,
+    scoring_config: StreamScoringConfig,
+    recent_limit: int = 100,
     log_path: Optional[Path] = None,
 ) -> StreamPipeline:
-    """Создаёт новый экземпляр StreamPipeline с текущими параметрами окна, фильтра и оценки."""
+    """Создаёт новый экземпляр StreamPipeline с текущими параметрами окна, фильтра, всплесков и оценки."""
     return StreamPipeline(
         engine=engine,
-        filter_config=FloodFilterConfig(
-            enabled=apply_flood_filter,
-            max_identical_global=int(max_identical_global),
-        ),
+        filter_config=flood_config,
         aggregator_config=AggregatorConfig(
             window_seconds=float(window_seconds),
             step_seconds=float(step_seconds),
         ),
-        spike_config=SpikeDetectorConfig(),
-        scoring_config=StreamScoringConfig(
-            ignore_latin_tokens=bool(ignore_latin_tokens),
-            min_confidence=float(min_confidence),
-        ),
+        spike_config=spike_config,
+        scoring_config=scoring_config,
+        recent_limit=int(recent_limit),
         log_path=log_path,
     )
 
@@ -118,21 +114,21 @@ def _ensure_session_state(
     engine: SentimentEngine,
     window_seconds: float,
     step_seconds: float,
-    apply_flood_filter: bool,
-    max_identical_global: int,
-    ignore_latin_tokens: bool,
-    min_confidence: float,
+    flood_config: FloodFilterConfig,
+    spike_config: SpikeDetectorConfig,
+    scoring_config: StreamScoringConfig,
+    recent_limit: int = 100,
 ) -> StreamPipeline:
-    """Инициализирует ключи st.session_state с префиксом stream_."""
+    """Инициализирует ключи st.session_state с префиксом stream_ и синхронизирует настройки."""
     if "stream_pipeline" not in st.session_state or st.session_state["stream_pipeline"] is None:
         st.session_state["stream_pipeline"] = _create_pipeline(
             engine=engine,
             window_seconds=window_seconds,
             step_seconds=step_seconds,
-            apply_flood_filter=apply_flood_filter,
-            max_identical_global=max_identical_global,
-            ignore_latin_tokens=ignore_latin_tokens,
-            min_confidence=min_confidence,
+            flood_config=flood_config,
+            spike_config=spike_config,
+            scoring_config=scoring_config,
+            recent_limit=recent_limit,
         )
     if "stream_connector" not in st.session_state:
         st.session_state["stream_connector"] = None
@@ -154,12 +150,12 @@ def _ensure_session_state(
         st.session_state["stream_uploaded_replay_sig"] = None
 
     pipeline: StreamPipeline = st.session_state["stream_pipeline"]
-    pipeline.flood_filter.config.enabled = bool(apply_flood_filter)
-    pipeline.flood_filter.config.max_identical_global = int(max_identical_global)
+    pipeline.flood_filter.config = flood_config
     pipeline.aggregator.config.window_seconds = float(window_seconds)
     pipeline.aggregator.config.step_seconds = float(step_seconds)
-    pipeline.scoring_config.ignore_latin_tokens = bool(ignore_latin_tokens)
-    pipeline.scoring_config.min_confidence = float(min_confidence)
+    pipeline.spike_detector.config = spike_config
+    pipeline.scoring_config = scoring_config
+    pipeline.recent_limit = int(recent_limit)
     return pipeline
 
 
@@ -186,10 +182,17 @@ def _build_connector(
     twitch_channel: str,
     youtube_target: str,
     replay_log_path: Path = ReplayConnector.DEFAULT_DEMO_LOG_PATH,
+    replay_loop: bool = False,
+    replay_anchor_to_now: bool = False,
 ) -> ChatConnector:
     """Создаёт и подключает коннектор выбранного источника."""
     if mode == SOURCE_REPLAY:
-        connector = ReplayConnector(log_path=replay_log_path, speed=float(speed))
+        connector = ReplayConnector(
+            log_path=replay_log_path,
+            speed=float(speed),
+            anchor_to_now=bool(replay_anchor_to_now),
+            loop=bool(replay_loop),
+        )
         connector.connect()
         return connector
     if mode == SOURCE_TWITCH:
@@ -386,15 +389,30 @@ def _render_spikes_section(spikes: List[SpikeEvent]) -> None:
     st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-def _render_message_feed(recent_messages: List[ScoredStreamMessage]) -> None:
-    """Отображает живую ленту сообщений в обратном хронологическом порядке."""
+def _render_message_feed(
+    recent_messages: List[ScoredStreamMessage],
+    feed_filter: str = "all",
+    max_visible: int = 100,
+) -> None:
+    """Отображает живую ленту сообщений с фильтрацией в обратном хронологическом порядке."""
     st.subheader("💬 Лента сообщений (новые сверху)")
     if not recent_messages:
         st.caption("Лента сообщений пока пуста.")
         return
 
+    filtered = list(reversed(recent_messages))
+    if feed_filter == "russian_only":
+        filtered = [m for m in filtered if m.scoring_note != "non_russian"]
+    elif feed_filter in {"positive", "neutral", "negative"}:
+        filtered = [m for m in filtered if m.label == feed_filter]
+
+    filtered = filtered[: int(max_visible)]
+    if not filtered:
+        st.caption("По выбранному фильтру сообщений пока нет.")
+        return
+
     with st.container(height=420):
-        for msg in reversed(recent_messages):
+        for msg in filtered:
             color_hex = SENTIMENT_COLORS.get(msg.label, "#757575")
             label_text = SENTIMENT_LABELS.get(msg.label, msg.label)
             safe_text = html.escape(str(msg.text))
@@ -439,6 +457,7 @@ def _render_log_and_retrain_section(
     engine: SentimentEngine,
     pipeline: StreamPipeline,
     recent_messages: List[ScoredStreamMessage],
+    train_settings: Optional[Dict[str, Any]] = None,
 ) -> None:
     """Отображает экспорт полного сырого лога чата, разметку ошибок и дообучение модели."""
     st.subheader("💾 Лог трансляции, разметка и дообучение")
@@ -539,20 +558,26 @@ def _render_log_and_retrain_section(
                     st.error(f"Ошибка чтения CSV для дообучения: {exc}")
                     return
 
-            with st.spinner("Переобучение ComplementNB с 10-Fold CV..."):
+            with st.spinner("Переобучение модели с 10-Fold CV..."):
+                kwargs = dict(train_settings) if train_settings else {}
+                kwargs.setdefault("preprocessing_profile", engine.preprocessing_profile)
                 _, _, meta = train_model(
                     models_dir=engine.model_path.parent,
-                    preprocessing_profile=engine.preprocessing_profile,
+                    **kwargs,
                 )
+                engine.preprocessing_profile = kwargs["preprocessing_profile"]
                 engine.reload()
                 msg_prefix = f"Добавлено строк из CSV: {added_rows}. " if added_rows else ""
                 st.success(
-                    f"{msg_prefix}Модель обновлена! "
+                    f"{msg_prefix}Модель обновлена ({meta.get('algorithm')})! "
                     f"Корпус: {meta.get('dataset_size')} · CV F1-macro: {meta.get('cv_f1_macro_mean')}"
                 )
 
 
-def render_streaming_tab(engine: SentimentEngine) -> None:
+def render_streaming_tab(
+    engine: SentimentEngine,
+    train_settings: Optional[Dict[str, Any]] = None,
+) -> None:
     """Рендерит вкладку потокового анализа сообщений в одном процессе с SentimentEngine."""
     st.subheader("📡 Потоковая аналитика и детекция всплесков (in-process)")
     st.caption(
@@ -707,7 +732,7 @@ def render_streaming_tab(engine: SentimentEngine) -> None:
         min_confidence = st.slider(
             "Порог уверенности (ниже → Нейтрал):",
             min_value=0.30,
-            max_value=0.75,
+            max_value=0.80,
             value=0.42,
             step=0.02,
             key="stream_min_confidence_slider",
@@ -721,14 +746,185 @@ def render_streaming_tab(engine: SentimentEngine) -> None:
             help="Построчно сохраняет все входящие сообщения без изменений в JSONL для Replay Mode и дообучения.",
         )
 
+    # Расширенные настройки анализа, детектора всплесков, фильтра флуда и Replay
+    with st.expander("⚙️ Расширенные настройки потока (всплески, флуд, лента, Replay)"):
+        adv_c1, adv_c2, adv_c3, adv_c4 = st.columns(4)
+        with adv_c1:
+            st.markdown("**Оценка и лента**")
+            non_russian_policy: NonRussianPolicy = st.radio(
+                "Нерусские сообщения в индексе:",
+                options=["neutral", "exclude_from_sentiment"],
+                format_func=lambda v: (
+                    "Как нейтральные (0.0)"
+                    if v == "neutral"
+                    else "Не учитывать в индексе тональности"
+                ),
+                key="stream_non_russian_policy",
+            )
+            feed_filter = st.selectbox(
+                "Показывать в ленте:",
+                options=["all", "russian_only", "positive", "neutral", "negative"],
+                format_func=lambda v: {
+                    "all": "Все сообщения",
+                    "russian_only": "Только с русским текстом",
+                    "positive": "🟢 Только позитив",
+                    "neutral": "🟡 Только нейтрал",
+                    "negative": "🔴 Только негатив",
+                }[v],
+                key="stream_feed_filter",
+            )
+            recent_limit = int(
+                st.selectbox(
+                    "Лимит ленты сообщений:",
+                    options=[25, 50, 100, 200],
+                    index=2,
+                    key="stream_recent_limit",
+                )
+            )
+            poll_max_messages = int(
+                st.number_input(
+                    "Сообщений за авто-тик:",
+                    min_value=20,
+                    max_value=300,
+                    value=100,
+                    step=20,
+                    key="stream_poll_max_messages",
+                )
+            )
+
+        with adv_c2:
+            st.markdown("**Детектор всплесков**")
+            rate_z_threshold = float(
+                st.slider(
+                    "Порог Z-score скорости:",
+                    min_value=1.0,
+                    max_value=5.0,
+                    value=2.0,
+                    step=0.2,
+                    key="stream_spike_z",
+                )
+            )
+            rate_ratio_threshold = float(
+                st.slider(
+                    "Кратность скачка скорости:",
+                    min_value=1.2,
+                    max_value=5.0,
+                    value=1.8,
+                    step=0.1,
+                    key="stream_spike_ratio",
+                )
+            )
+            sentiment_delta_threshold = float(
+                st.slider(
+                    "Порог сдвига тональности:",
+                    min_value=0.10,
+                    max_value=0.80,
+                    value=0.25,
+                    step=0.05,
+                    key="stream_spike_sent_delta",
+                )
+            )
+            min_messages_in_window = int(
+                st.number_input(
+                    "Мин. сообщений в окне:",
+                    min_value=1,
+                    max_value=30,
+                    value=5,
+                    step=1,
+                    key="stream_spike_min_msgs",
+                )
+            )
+            cooldown_seconds = float(
+                st.number_input(
+                    "Пауза между всплесками (сек):",
+                    min_value=0.0,
+                    max_value=120.0,
+                    value=10.0,
+                    step=2.0,
+                    key="stream_spike_cooldown",
+                )
+            )
+
+        with adv_c3:
+            st.markdown("**Фильтр флуда**")
+            min_text_length = int(
+                st.number_input(
+                    "Мин. длина сообщения:",
+                    min_value=1,
+                    max_value=10,
+                    value=2,
+                    step=1,
+                    key="stream_flood_min_len",
+                )
+            )
+            dedup_window_sec = float(
+                st.number_input(
+                    "Окно дедупликации (сек):",
+                    min_value=1.0,
+                    max_value=30.0,
+                    value=5.0,
+                    step=1.0,
+                    key="stream_flood_window",
+                )
+            )
+            max_messages_per_author_window = int(
+                st.number_input(
+                    "Макс. от 1 автора за окно:",
+                    min_value=1,
+                    max_value=50,
+                    value=5,
+                    step=1,
+                    key="stream_flood_max_author",
+                )
+            )
+            collapse_repeats = st.toggle(
+                "Схлопывать повторы при поиске дублей",
+                value=True,
+                key="stream_flood_collapse",
+            )
+
+        with adv_c4:
+            st.markdown("**Replay Mode**")
+            replay_loop = st.toggle(
+                "Зациклить воспроизведение (loop)",
+                value=False,
+                key="stream_replay_loop",
+            )
+            replay_anchor_to_now = st.toggle(
+                "Привязать время к текущему",
+                value=False,
+                key="stream_replay_anchor",
+            )
+
+    flood_config = FloodFilterConfig(
+        enabled=bool(apply_flood_filter),
+        min_text_length=min_text_length,
+        dedup_window_sec=dedup_window_sec,
+        max_identical_global=max_identical_global,
+        max_messages_per_author_window=max_messages_per_author_window,
+        collapse_repeated_chars_for_dedup=bool(collapse_repeats),
+    )
+    spike_config = SpikeDetectorConfig(
+        min_messages_in_window=min_messages_in_window,
+        rate_z_threshold=rate_z_threshold,
+        rate_ratio_threshold=rate_ratio_threshold,
+        sentiment_delta_threshold=sentiment_delta_threshold,
+        cooldown_seconds=cooldown_seconds,
+    )
+    scoring_config = StreamScoringConfig(
+        ignore_latin_tokens=bool(ignore_latin_tokens),
+        min_confidence=float(min_confidence),
+        non_russian_policy=non_russian_policy,
+    )
+
     pipeline = _ensure_session_state(
         engine=engine,
         window_seconds=float(window_seconds),
         step_seconds=float(step_seconds),
-        apply_flood_filter=bool(apply_flood_filter),
-        max_identical_global=max_identical_global,
-        ignore_latin_tokens=bool(ignore_latin_tokens),
-        min_confidence=float(min_confidence),
+        flood_config=flood_config,
+        spike_config=spike_config,
+        scoring_config=scoring_config,
+        recent_limit=recent_limit,
     )
 
     if autosave_log and pipeline.log_path is None and pipeline.get_recorded_messages():
@@ -759,10 +955,10 @@ def render_streaming_tab(engine: SentimentEngine) -> None:
             engine=engine,
             window_seconds=float(window_seconds),
             step_seconds=float(step_seconds),
-            apply_flood_filter=bool(apply_flood_filter),
-            max_identical_global=max_identical_global,
-            ignore_latin_tokens=bool(ignore_latin_tokens),
-            min_confidence=float(min_confidence),
+            flood_config=flood_config,
+            spike_config=spike_config,
+            scoring_config=scoring_config,
+            recent_limit=recent_limit,
             log_path=None,
         )
         st.session_state["stream_pipeline"] = pipeline
@@ -781,10 +977,10 @@ def render_streaming_tab(engine: SentimentEngine) -> None:
             engine=engine,
             window_seconds=float(window_seconds),
             step_seconds=float(step_seconds),
-            apply_flood_filter=bool(apply_flood_filter),
-            max_identical_global=max_identical_global,
-            ignore_latin_tokens=bool(ignore_latin_tokens),
-            min_confidence=float(min_confidence),
+            flood_config=flood_config,
+            spike_config=spike_config,
+            scoring_config=scoring_config,
+            recent_limit=recent_limit,
             log_path=target_log_path,
         )
         st.session_state["stream_pipeline"] = pipeline
@@ -806,10 +1002,10 @@ def render_streaming_tab(engine: SentimentEngine) -> None:
                 engine=engine,
                 window_seconds=float(window_seconds),
                 step_seconds=float(step_seconds),
-                apply_flood_filter=bool(apply_flood_filter),
-                max_identical_global=max_identical_global,
-                ignore_latin_tokens=bool(ignore_latin_tokens),
-                min_confidence=float(min_confidence),
+                flood_config=flood_config,
+                spike_config=spike_config,
+                scoring_config=scoring_config,
+                recent_limit=recent_limit,
                 log_path=target_log_path,
             )
             st.session_state["stream_pipeline"] = pipeline
@@ -824,6 +1020,8 @@ def render_streaming_tab(engine: SentimentEngine) -> None:
                 twitch_channel=twitch_channel,
                 youtube_target=youtube_target,
                 replay_log_path=replay_log_path,
+                replay_loop=bool(replay_loop),
+                replay_anchor_to_now=bool(replay_anchor_to_now),
             )
             st.session_state["stream_connector"] = connector
             st.session_state["stream_running"] = True
@@ -848,10 +1046,10 @@ def render_streaming_tab(engine: SentimentEngine) -> None:
                         engine=engine,
                         window_seconds=float(window_seconds),
                         step_seconds=float(step_seconds),
-                        apply_flood_filter=bool(apply_flood_filter),
-                        max_identical_global=max_identical_global,
-                        ignore_latin_tokens=bool(ignore_latin_tokens),
-                        min_confidence=float(min_confidence),
+                        flood_config=flood_config,
+                        spike_config=spike_config,
+                        scoring_config=scoring_config,
+                        recent_limit=recent_limit,
                         log_path=target_log_path,
                     )
                     st.session_state["stream_pipeline"] = pipeline
@@ -861,6 +1059,8 @@ def render_streaming_tab(engine: SentimentEngine) -> None:
                         twitch_channel=twitch_channel,
                         youtube_target=youtube_target,
                         replay_log_path=replay_log_path,
+                        replay_loop=bool(replay_loop),
+                        replay_anchor_to_now=bool(replay_anchor_to_now),
                     )
                     st.session_state["stream_connector"] = connector
 
@@ -888,10 +1088,12 @@ def render_streaming_tab(engine: SentimentEngine) -> None:
                         twitch_channel=twitch_channel,
                         youtube_target=youtube_target,
                         replay_log_path=replay_log_path,
+                        replay_loop=bool(replay_loop),
+                        replay_anchor_to_now=bool(replay_anchor_to_now),
                     )
                     st.session_state["stream_connector"] = connector
 
-                snapshot = pipeline.step(connector, max_messages=100)
+                snapshot = pipeline.step(connector, max_messages=poll_max_messages)
                 st.session_state["stream_snapshot"] = snapshot
                 st.session_state["stream_status_msg"] = (
                     f"Выполнен опрос источника {SOURCE_LABELS[selected_mode]}."
@@ -907,7 +1109,7 @@ def render_streaming_tab(engine: SentimentEngine) -> None:
             _close_active_connector()
         else:
             try:
-                snapshot = pipeline.step(active_connector, max_messages=100)
+                snapshot = pipeline.step(active_connector, max_messages=poll_max_messages)
                 st.session_state["stream_snapshot"] = snapshot
                 if isinstance(active_connector, ReplayConnector) and active_connector.is_finished:
                     _close_active_connector()
@@ -945,13 +1147,18 @@ def render_streaming_tab(engine: SentimentEngine) -> None:
         st.markdown("---")
         _render_spikes_section(snapshot.spikes)
         st.markdown("---")
-        _render_message_feed(snapshot.recent_messages)
+        _render_message_feed(
+            snapshot.recent_messages,
+            feed_filter=feed_filter,
+            max_visible=recent_limit,
+        )
 
     st.markdown("---")
     _render_log_and_retrain_section(
         engine=engine,
         pipeline=pipeline,
         recent_messages=snapshot.recent_messages if snapshot is not None else [],
+        train_settings=train_settings,
     )
 
     if st.session_state.get("stream_running"):

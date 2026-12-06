@@ -76,3 +76,55 @@ slang,нормализация,класс_частотность,тип
 жутко,"очень, сильно",neg,intensifier
 обман налицо,обман,neg,phrase
 обман на лицо,обман,neg,phrase
+крутяк,"отлично, супер",pos,polarity
+красава,"молодец, отлично",pos,polarity
+красавчик,"молодец, отлично",pos,polarity
+легенда,"лучший, отлично",pos,polarity
+хайп,"отлично, впечатление",pos,polarity
+годно,"хорошо, качественно",pos,polarity
+годный,"хороший, качественный",pos,polarity
+годнота,"отлично, качественно",pos,polarity
+кайф,"отлично, приятно",pos,polarity
+каеф,"отлично, приятно",pos,polarity
+шикардос,"отлично, супер",pos,polarity
+зачет,"отлично, хорошо",pos,polarity
+зачёт,"отлично, хорошо",pos,polarity
+респект,"уважение, хорошо",pos,polarity
+обожаю,"очень нравится, отлично",pos,polarity
+шедевр,"прекрасно, отлично",pos,polarity
+разрыв,"отлично, восторг",pos,polarity
+разнос,"отлично, супер",pos,polarity
+плюсую,"согласен, хорошо",pos,polarity
+моё почтение,"уважение, отлично",pos,phrase
+мое почтение,"уважение, отлично",pos,phrase
+люто плюсую,"очень согласен, отлично",pos,phrase
+душно,"скучно, плохо",neg,polarity
+душный,"скучный, плохой",neg,polarity
+душнила,"неприятный, плохо",neg,polarity
+скукота,"скучно, плохо",neg,polarity
+лагает,"тормозит, сбой, плохо",neg,polarity
+фризит,"тормозит, сбой, плохо",neg,polarity
+дичь,"ужас, плохо",neg,polarity
+помойка,"отвратительно, плохо",neg,polarity
+кринжатина,"стыдно, неприятно, плохо",neg,polarity
+фуфло,"некачественно, плохо",neg,polarity
+тухло,"скучно, плохо",neg,polarity
+уныло,"грустно, плохо",neg,polarity
+провал,"неудача, плохо",neg,polarity
+зашквар,"стыдно, плохо",neg,polarity
+не слышно,"плохо, тихо",neg,phrase
+нет звука,"плохо, сбой",neg,phrase
+ничего не понятно,"плохо, запутанно",neg,phrase
+нормик,"нормально, приемлемо",neutral,polarity
+окей,"нормально, понятно",neutral,polarity
+пон,"понятно, обычно",neutral,polarity
+согл,"согласен, нормально",neutral,polarity
+спс,"спасибо, хорошо",pos,polarity
+хз,"не знаю, обычно",neutral,polarity
+имхо,"мнение, обычно",neutral,polarity
+люто,очень,neg,intensifier
+безумно,очень,pos,intensifier
+мега,очень,pos,intensifier
+жёстко,очень,neg,intensifier
+жестко,очень,neg,intensifier
+реально,очень,neutral,intensifier

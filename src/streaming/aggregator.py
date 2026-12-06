@@ -77,18 +77,32 @@ class SlidingWindowAggregator:
             )
 
         sentiment_sum = 0.0
+        scored_count = 0
         trigger_counts: Counter[str] = Counter()
         for msg in in_win:
-            sentiment_sum += msg.sentiment_score
             if msg.label in counts:
                 counts[msg.label] += 1
             for trigger in msg.triggers:
                 trigger_counts[trigger] += 1
+            if not msg.exclude_from_sentiment:
+                sentiment_sum += msg.sentiment_score
+                scored_count += 1
 
-        sentiment_index = round(sentiment_sum / message_count, 4)
-        positive_ratio = round(counts["positive"] / message_count, 4)
-        neutral_ratio = round(counts["neutral"] / message_count, 4)
-        negative_ratio = round(counts["negative"] / message_count, 4)
+        if scored_count > 0:
+            sentiment_index = round(sentiment_sum / scored_count, 4)
+            scored_msgs = [msg for msg in in_win if not msg.exclude_from_sentiment]
+            scored_counts = {"positive": 0, "neutral": 0, "negative": 0}
+            for msg in scored_msgs:
+                if msg.label in scored_counts:
+                    scored_counts[msg.label] += 1
+            positive_ratio = round(scored_counts["positive"] / scored_count, 4)
+            neutral_ratio = round(scored_counts["neutral"] / scored_count, 4)
+            negative_ratio = round(scored_counts["negative"] / scored_count, 4)
+        else:
+            sentiment_index = 0.0
+            positive_ratio = 0.0
+            neutral_ratio = 0.0
+            negative_ratio = 0.0
 
         top_triggers = [
             token

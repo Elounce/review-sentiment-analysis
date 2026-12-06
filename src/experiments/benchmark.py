@@ -7,11 +7,13 @@ import time
 from typing import Dict, List
 
 import joblib
+from sklearn.calibration import CalibratedClassifierCV
+from sklearn.ensemble import VotingClassifier
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression, SGDClassifier
 from sklearn.model_selection import StratifiedKFold, cross_validate
 from sklearn.naive_bayes import BernoulliNB, ComplementNB, MultinomialNB
-from sklearn.pipeline import Pipeline
+from sklearn.pipeline import FeatureUnion, Pipeline
 from sklearn.svm import LinearSVC
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -49,14 +51,49 @@ def run_benchmark(
     y = df["label"]
     resolved_min_df = 2 if len(df) >= 2000 else 1
 
+    def _word_vec():
+        return TfidfVectorizer(
+            max_features=max_features,
+            ngram_range=(1, 2),
+            min_df=resolved_min_df,
+            sublinear_tf=True,
+        )
+
+    def _union_vec():
+        return FeatureUnion([
+            (
+                "word",
+                TfidfVectorizer(
+                    max_features=25000,
+                    ngram_range=(1, 2),
+                    min_df=resolved_min_df,
+                    sublinear_tf=True,
+                ),
+            ),
+            (
+                "char",
+                TfidfVectorizer(
+                    analyzer="char_wb",
+                    ngram_range=(3, 5),
+                    max_features=35000,
+                    min_df=max(2, resolved_min_df),
+                    sublinear_tf=True,
+                ),
+            ),
+        ])
+
     candidates = [
-        ("ComplementNB (alpha=0.5)", ComplementNB(alpha=0.5)),
-        ("ComplementNB (alpha=1.0)", ComplementNB(alpha=1.0)),
-        ("MultinomialNB (alpha=0.5)", MultinomialNB(alpha=0.5)),
-        ("BernoulliNB (alpha=0.5)", BernoulliNB(alpha=0.5)),
-        ("LogisticRegression (C=1.0)", LogisticRegression(max_iter=1000, C=1.0, random_state=random_state)),
-        ("LinearSVC (C=1.0)", LinearSVC(C=1.0, random_state=random_state)),
-        ("SGDClassifier (log_loss)", SGDClassifier(loss="log_loss", max_iter=1000, random_state=random_state)),
+        ("ComplementNB (alpha=0.5)", _word_vec, ComplementNB(alpha=0.5)),
+        ("ComplementNB (alpha=1.0)", _word_vec, ComplementNB(alpha=1.0)),
+        ("MultinomialNB (alpha=0.5)", _word_vec, MultinomialNB(alpha=0.5)),
+        ("BernoulliNB (alpha=0.5)", _word_vec, BernoulliNB(alpha=0.5)),
+        ("LogisticRegression (C=1.0)", _word_vec, LogisticRegression(max_iter=1000, C=1.0, random_state=random_state)),
+        ("LinearSVC (C=1.0)", _word_vec, LinearSVC(C=1.0, random_state=random_state)),
+        ("SGDClassifier (log_loss)", _word_vec, SGDClassifier(loss="log_loss", max_iter=1000, random_state=random_state)),
+        ("ComplementNB (Word+Char, Cal)", _union_vec, CalibratedClassifierCV(ComplementNB(alpha=0.3), cv=5, method="sigmoid")),
+        ("MultinomialNB (Word+Char, Cal)", _union_vec, CalibratedClassifierCV(MultinomialNB(alpha=0.3), cv=5, method="sigmoid")),
+        ("LogisticRegression (Word+Char)", _union_vec, LogisticRegression(max_iter=1000, C=1.5, random_state=random_state)),
+        ("Ensemble MNB+LR (Word+Char)", _union_vec, VotingClassifier([("mnb", MultinomialNB(alpha=0.3)), ("lr", LogisticRegression(max_iter=1000, C=1.5, random_state=random_state))], voting="soft", weights=[1, 2])),
     ]
 
     cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
@@ -65,17 +102,9 @@ def run_benchmark(
     results: List[Dict[str, object]] = []
     print(f"\nЗапуск {n_splits}-фолдовой кросс-валидации для {len(candidates)} моделей...\n")
 
-    for name, clf in candidates:
+    for name, vec_factory, clf in candidates:
         pipe = Pipeline([
-            (
-                "tfidf",
-                TfidfVectorizer(
-                    max_features=max_features,
-                    ngram_range=(1, 2),
-                    min_df=resolved_min_df,
-                    sublinear_tf=True,
-                ),
-            ),
+            ("tfidf", vec_factory()),
             ("clf", clf),
         ])
 

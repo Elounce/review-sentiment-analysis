@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Body, FastAPI, HTTPException, Request
 
 from src.api.streaming import StreamSessionManager, router as streaming_router
 from src.core.engine import SentimentEngine
@@ -13,6 +13,7 @@ from src.core.schemas import (
     MessageInput,
     ModelInfoResponse,
     PredictionResult,
+    RetrainRequest,
     RetrainResponse,
 )
 from src.core.trainer import train_model
@@ -119,14 +120,27 @@ def create_app(engine: Optional[SentimentEngine] = None) -> FastAPI:
     @fastapi_app.post(
         "/api/v1/retrain",
         response_model=RetrainResponse,
-        summary="Переобучение модели и горячая перезагрузка весов",
+        summary="Переобучение модели с настраиваемыми параметрами и горячая перезагрузка весов",
     )
-    def retrain(request: Request) -> RetrainResponse:
+    def retrain(
+        request: Request,
+        payload: Optional[RetrainRequest] = Body(default=None),
+    ) -> RetrainResponse:
         eng = get_engine(request)
+        req = payload or RetrainRequest()
         train_model(
             models_dir=eng.model_path.parent,
-            preprocessing_profile=eng.preprocessing_profile,
+            preprocessing_profile=req.preprocessing_profile,
+            algorithm=req.algorithm,
+            use_char_ngrams=req.use_char_ngrams,
+            calibrate=req.calibrate,
+            alpha=req.alpha,
+            c_value=req.c_value,
+            max_features=req.max_features,
+            ngram_max=req.ngram_max,
+            filter_non_russian=req.filter_non_russian,
         )
+        eng.preprocessing_profile = req.preprocessing_profile
         eng.reload()
         return RetrainResponse(status="retrained", model_info=eng.get_info())
 

@@ -100,6 +100,7 @@ class StreamPipeline:
             "negative": 0,
         }
         self._cumulative_sentiment_sum: float = 0.0
+        self._sentiment_scored_count: int = 0
 
         self._first_recorded_ts: Optional[datetime] = None
         self._recorded_messages: Deque[StreamMessage] = deque(maxlen=self.max_recorded_messages)
@@ -222,6 +223,7 @@ class StreamPipeline:
             "negative": 0,
         }
         self._cumulative_sentiment_sum = 0.0
+        self._sentiment_scored_count = 0
 
         self._first_recorded_ts = None
         self._recorded_messages.clear()
@@ -237,8 +239,8 @@ class StreamPipeline:
     def _build_snapshot(self, total_latency_ms: float) -> StreamSnapshot:
         latest_point = self._last_timeline[-1] if self._last_timeline else None
         avg_sentiment_index = (
-            round(self._cumulative_sentiment_sum / self._accepted_count, 4)
-            if self._accepted_count > 0
+            round(self._cumulative_sentiment_sum / self._sentiment_scored_count, 4)
+            if self._sentiment_scored_count > 0
             else 0.0
         )
         latest_sentiment_index = (
@@ -310,6 +312,7 @@ class StreamPipeline:
             pred = ml_results_by_idx.get(idx)
             if pred is None or not pred.clean_text.strip():
                 self._non_russian_count += 1
+                exclude_flag = self.scoring_config.non_russian_policy == "exclude_from_sentiment"
                 scored_msg = ScoredStreamMessage(
                     text=src_msg.text,
                     clean_text="",
@@ -324,6 +327,7 @@ class StreamPipeline:
                     offset_sec=src_msg.offset_sec,
                     latency_ms=pred.latency_ms if pred is not None else 0.0,
                     scoring_note="non_russian",
+                    exclude_from_sentiment=exclude_flag,
                 )
             elif pred.confidence < min_conf:
                 self._low_confidence_count += 1
@@ -394,7 +398,9 @@ class StreamPipeline:
             for scored_msg in scored_batch:
                 if scored_msg.label in self._cumulative_counts:
                     self._cumulative_counts[scored_msg.label] += 1
-                self._cumulative_sentiment_sum += scored_msg.sentiment_score
+                if not scored_msg.exclude_from_sentiment:
+                    self._cumulative_sentiment_sum += scored_msg.sentiment_score
+                    self._sentiment_scored_count += 1
                 self._recent_messages.append(scored_msg)
                 self._scored_history.append(scored_msg)
 

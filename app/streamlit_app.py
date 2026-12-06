@@ -17,7 +17,7 @@ import streamlit as st
 
 from app.streaming_tab import render_streaming_tab
 from src.core.engine import SentimentEngine
-from src.core.trainer import train_model
+from src.core.trainer import ALGORITHM_LABELS, train_model
 
 # ==========================================
 # КОНФИГУРАЦИЯ СТРАНИЦЫ
@@ -121,11 +121,19 @@ model_info = engine.get_info()
 with st.sidebar:
     st.header("⚙️ Панель управления")
 
+    meta_dict = model_info.metadata or {}
+    vec_params = meta_dict.get("vectorizer_params") if isinstance(meta_dict.get("vectorizer_params"), dict) else {}
+    features_desc = (
+        "TF-IDF Word (1–2) + Char-wb (3–5)"
+        if vec_params.get("use_char_ngrams")
+        else f"TF-IDF (1–{vec_params.get('ngram_range', [1, 2])[-1]} граммы, sublinear TF)"
+    )
+
     st.markdown("### Характеристики ядра")
     st.markdown(
-        f"- **Алгоритм:** {model_info.algorithm or 'ComplementNB'}\n"
+        f"- **Алгоритм:** {model_info.algorithm or 'MultinomialNB'}\n"
         f"- **Профиль очистки:** `{model_info.preprocessing_profile or 'nb_default'}`\n"
-        "- **Признаки:** TF-IDF (1–2 граммы, sublinear TF)\n"
+        f"- **Признаки:** {features_desc}\n"
         "- **Предобработка:** Лемматизация (`pymorphy3`), словарь сленга, склейка отрицаний\n"
     )
 
@@ -144,12 +152,96 @@ with st.sidebar:
     st.metric("Исправлений в Feedback", model_info.feedback_count)
 
     st.markdown("---")
-    st.subheader("🔄 Активное дообучение")
-    st.caption("Переобучение модели с учётом сохранённых исправлений и обновление ядра:")
+    st.subheader("🔄 Настройки и дообучение")
+
+    algo_keys = list(ALGORITHM_LABELS.keys())
+    current_algo_key = meta_dict.get("algorithm_key")
+    default_algo_idx = algo_keys.index(current_algo_key) if current_algo_key in algo_keys else 0
+    selected_algorithm = st.selectbox(
+        "Алгоритм классификации:",
+        options=algo_keys,
+        index=default_algo_idx,
+        format_func=lambda k: ALGORITHM_LABELS[k],
+        key="train_algorithm_select",
+    )
+    use_char_ngrams = st.toggle(
+        "Символьные n-граммы (Word + Char-wb 3–5)",
+        value=bool(meta_dict.get("use_char_ngrams", True)),
+        help="Повышает устойчивость к опечаткам, сленгу и редким формам слов.",
+        key="train_char_ngrams_toggle",
+    )
+    calibrate_probs = st.toggle(
+        "Калибровка вероятностей (CalibratedCV)",
+        value=bool(meta_dict.get("calibrated", True)),
+        help="Выравнивает оценки уверенности для Байесовских моделей и LinearSVC.",
+        key="train_calibrate_toggle",
+    )
+
+    with st.expander("Тонкие параметры обучения"):
+        profile_options = ["nb_default", "minimal"]
+        current_prof = model_info.preprocessing_profile or "nb_default"
+        train_profile = st.selectbox(
+            "Профиль предобработки:",
+            options=profile_options,
+            index=profile_options.index(current_prof) if current_prof in profile_options else 0,
+            key="train_profile_select",
+        )
+        train_alpha = st.slider(
+            "Сглаживание alpha (для NB):",
+            min_value=0.05,
+            max_value=2.0,
+            value=float(meta_dict.get("alpha", 0.3)),
+            step=0.05,
+            key="train_alpha_slider",
+        )
+        train_c_value = st.slider(
+            "Регуляризация C (для LogReg/SVC):",
+            min_value=0.1,
+            max_value=5.0,
+            value=float(meta_dict.get("c_value", 1.5)),
+            step=0.1,
+            key="train_c_slider",
+        )
+        train_max_features = st.select_slider(
+            "Размер словесного словаря:",
+            options=[10000, 15000, 25000, 35000, 50000],
+            value=(
+                int(vec_params.get("max_features", 25000))
+                if int(vec_params.get("max_features", 25000)) in {10000, 15000, 25000, 35000, 50000}
+                else 25000
+            ),
+            key="train_max_features_slider",
+        )
+        train_ngram_max = st.radio(
+            "Словесные n-граммы:",
+            options=[2, 3],
+            index=0,
+            format_func=lambda n: f"1–{n}",
+            horizontal=True,
+            key="train_ngram_max_radio",
+        )
+        filter_non_russian_train = st.toggle(
+            "Исключать чисто англ. строки из обучения",
+            value=bool(meta_dict.get("filter_non_russian", True)),
+            key="train_filter_non_ru_toggle",
+        )
+
+    train_settings = {
+        "algorithm": selected_algorithm,
+        "preprocessing_profile": train_profile,
+        "use_char_ngrams": bool(use_char_ngrams),
+        "calibrate": bool(calibrate_probs),
+        "alpha": float(train_alpha),
+        "c_value": float(train_c_value),
+        "max_features": int(train_max_features),
+        "ngram_max": int(train_ngram_max),
+        "filter_non_russian": bool(filter_non_russian_train),
+    }
 
     if st.button("🚀 Переобучить модель сейчас", use_container_width=True, type="secondary"):
         with st.spinner("Обучение пайплайна и расчёт кросс-валидации..."):
-            train_model()
+            train_model(**train_settings)
+            engine.preprocessing_profile = train_profile
             engine.reload()
             st.success("✅ Модель переобучена и обновлена!")
             st.rerun()
@@ -163,8 +255,8 @@ with st.sidebar:
 # ==========================================
 st.title("📊 Анализ эмоциональной окраски сообщений")
 st.markdown(
-    "Классификация тональности сообщений и отзывов через универсальное ML-ядро "
-    "(**Complement Naive Bayes**)."
+    f"Классификация тональности сообщений и отзывов через универсальное ML-ядро "
+    f"(**{model_info.algorithm or 'MultinomialNB'}**)."
 )
 
 if not model_info.model_loaded:
@@ -354,7 +446,7 @@ with tab_analyzer:
 # ВКЛАДКА 2: ПОТОКОВЫЙ АНАЛИЗ
 # ==========================================
 with tab_streaming:
-    render_streaming_tab(engine)
+    render_streaming_tab(engine, train_settings=train_settings)
 
 # ==========================================
 # ВКЛАДКА 3: КАЧЕСТВО МОДЕЛИ И БЕНЧМАРК

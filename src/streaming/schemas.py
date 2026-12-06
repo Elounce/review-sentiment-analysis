@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, field_validator
 SentimentLabel = Literal["positive", "neutral", "negative"]
 SpikeKind = Literal["positive_surge", "negative_surge", "volume_surge"]
 StreamSource = Literal["replay", "twitch", "youtube", "api", "custom"]
+NonRussianPolicy = Literal["neutral", "exclude_from_sentiment"]
 
 
 def ensure_utc(dt: Optional[datetime]) -> datetime:
@@ -55,6 +56,7 @@ class ScoredStreamMessage(BaseModel):
     offset_sec: Optional[float] = None
     latency_ms: float
     scoring_note: Optional[str] = None
+    exclude_from_sentiment: bool = False
 
     @field_validator("timestamp")
     @classmethod
@@ -67,6 +69,7 @@ class StreamScoringConfig(BaseModel):
 
     ignore_latin_tokens: bool = True
     min_confidence: float = Field(default=0.42, ge=0.0, le=1.0)
+    non_russian_policy: NonRussianPolicy = "neutral"
 
 
 class FloodFilterConfig(BaseModel):

@@ -87,3 +87,72 @@ def test_load_all_data_includes_optional_stream_corpus(tmp_path):
     df = load_all_data(data_dir=tmp_path)
     assert len(df) == 2
     assert "Трансляция супер спасибо спикеру" in set(df["text"])
+
+
+def test_clean_supports_stream_chat_slang():
+    assert "хорошо" in clean("крутяк зачёт нормик", profile="nb_default")
+    assert "плохо" in clean("лагает и нет звука", profile="nb_default")
+
+
+def test_train_model_supports_word_char_calibrated_and_explain(tmp_path):
+    from src.core.trainer import train_model
+
+    data_dir = tmp_path / "data"
+    models_dir = tmp_path / "models"
+    data_dir.mkdir()
+    (data_dir / "reviews.csv").write_text(
+        "text,label\n"
+        "Отличный стрим всё супер рекомендую,positive\n"
+        "Замечательный доклад очень круто,positive\n"
+        "Классная подача материала отлично,positive\n"
+        "Прекрасный эфир всё очень понравилось,positive\n"
+        "Обычный обзор стандартный формат,neutral\n"
+        "Нормально но ничего особенного,neutral\n"
+        "Средний уровень обычный звук,neutral\n"
+        "Стандартная трансляция как обычно,neutral\n"
+        "Ужасный звук всё лагает и виснет,negative\n"
+        "Полный кринж не понравилось плохо,negative\n"
+        "Отвратительное качество полный провал,negative\n"
+        "Очень плохой эфир ничего не слышно,negative\n"
+        "Pure English review without Cyrillic,negative\n",
+        encoding="utf-8",
+    )
+
+    _, _, meta = train_model(
+        data_dir=data_dir,
+        models_dir=models_dir,
+        algorithm="multinomial_nb",
+        use_char_ngrams=True,
+        calibrate=True,
+        filter_non_russian=True,
+        n_splits=2,
+    )
+    assert meta["dataset_size"] == 12  # English-only row filtered out
+    assert meta["calibrated"] is True
+    assert meta["use_char_ngrams"] is True
+    assert meta["vocab_size"] > 0
+
+    engine = SentimentEngine(
+        model_path=models_dir / "nb_model.pkl",
+        vectorizer_path=models_dir / "vectorizer.pkl",
+        metadata_path=models_dir / "metadata.json",
+        feedback_path=data_dir / "feedback.csv",
+    )
+    pred = engine.predict("Отличный стрим всё супер!")
+    assert pred.triggers
+    assert all(not tok.startswith(("word__", "char__")) for tok in pred.triggers)
+
+    # Ensemble MNB+LogReg also produces clean triggers and valid probabilities
+    _, _, ens_meta = train_model(
+        data_dir=data_dir,
+        models_dir=models_dir,
+        algorithm="ensemble_nb_lr",
+        use_char_ngrams=True,
+        calibrate=False,
+        n_splits=3,
+    )
+    assert "Ensemble" in str(ens_meta["algorithm"])
+    engine.reload()
+    pred_ens = engine.predict("Ужасный звук всё лагает!")
+    assert pred_ens.triggers
+    assert all(not tok.startswith(("word__", "char__")) for tok in pred_ens.triggers)

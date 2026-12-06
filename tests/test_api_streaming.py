@@ -397,3 +397,26 @@ def test_api_stream_analyze_emotes_and_session_log_export(tmp_path):
     csv_resp = client.get("/api/v1/stream/log/csv")
     assert csv_resp.status_code == 200
     assert "scoring_note" in csv_resp.content.decode("utf-8-sig")
+
+    # Exclude non-Russian messages from sentiment index via API
+    excl_resp = client.post(
+        "/api/v1/stream/analyze",
+        json={
+            "messages": [
+                {"text": "KEKW", "timestamp": "2026-12-06T12:00:00Z", "author": "u1"},
+                {"text": "PogChamp", "timestamp": "2026-12-06T12:00:01Z", "author": "u2"},
+                {
+                    "text": "Товар супер, всё очень понравилось!",
+                    "timestamp": "2026-12-06T12:00:02Z",
+                    "author": "u3",
+                },
+            ],
+            "ignore_latin_tokens": True,
+            "non_russian_policy": "exclude_from_sentiment",
+        },
+    )
+    assert excl_resp.status_code == 200
+    excl_body = excl_resp.json()
+    assert excl_body["latest_point"]["message_count"] == 3
+    assert excl_body["summary"]["avg_sentiment_index"] > 0.4
+    assert excl_body["latest_point"]["positive_ratio"] == pytest.approx(1.0)

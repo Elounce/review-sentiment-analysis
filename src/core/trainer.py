@@ -1,23 +1,56 @@
 from datetime import datetime, timezone
 import json
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+import re
+from typing import Any, Dict, List, Optional, Tuple
 
 import joblib
 import pandas as pd
+from sklearn.calibration import CalibratedClassifierCV
+from sklearn.ensemble import VotingClassifier
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import classification_report, confusion_matrix
 from sklearn.model_selection import StratifiedKFold, cross_val_predict, cross_val_score
-from sklearn.naive_bayes import ComplementNB
-from sklearn.pipeline import Pipeline
+from sklearn.naive_bayes import BernoulliNB, ComplementNB, MultinomialNB
+from sklearn.pipeline import FeatureUnion, Pipeline
+from sklearn.svm import LinearSVC
 
 from .preprocess import PROJECT_ROOT, PreprocessingProfile, clean
+from .schemas import ModelAlgorithm
 
 DEFAULT_DATA_DIR = PROJECT_ROOT / "data"
 DEFAULT_MODELS_DIR = PROJECT_ROOT / "models"
 
+_CYRILLIC_RE = re.compile(r"[а-яёА-ЯЁ]")
 
-def load_all_data(data_dir: Path = DEFAULT_DATA_DIR) -> pd.DataFrame:
+ALGORITHM_LABELS: Dict[ModelAlgorithm, str] = {
+    "multinomial_nb": "MultinomialNB",
+    "complement_nb": "ComplementNB",
+    "bernoulli_nb": "BernoulliNB",
+    "logistic_regression": "LogisticRegression",
+    "linear_svc": "LinearSVC",
+    "ensemble_nb_lr": "Ensemble (MNB + LogReg)",
+}
+
+
+def compute_vocab_size(vectorizer: Any) -> int:
+    """Возвращает суммарный размер словаря для TfidfVectorizer или FeatureUnion."""
+    if hasattr(vectorizer, "vocabulary_") and vectorizer.vocabulary_ is not None:
+        return int(len(vectorizer.vocabulary_))
+    if hasattr(vectorizer, "transformer_list"):
+        total = 0
+        for _, transformer in vectorizer.transformer_list:
+            if hasattr(transformer, "vocabulary_") and transformer.vocabulary_ is not None:
+                total += len(transformer.vocabulary_)
+        return int(total)
+    return 0
+
+
+def load_all_data(
+    data_dir: Path = DEFAULT_DATA_DIR,
+    filter_non_russian: bool = True,
+) -> pd.DataFrame:
     """Загружает, объединяет и дедуплицирует доступные датасеты и пользовательский фидбек."""
     sources = [
         "external_corpus.csv",
@@ -43,68 +76,183 @@ def load_all_data(data_dir: Path = DEFAULT_DATA_DIR) -> pd.DataFrame:
     full_df = full_df.dropna(subset=["text", "label"])
     full_df["text"] = full_df["text"].astype(str)
     full_df = full_df[full_df["text"].str.strip().str.len() > 2]
+    if filter_non_russian:
+        full_df = full_df[full_df["text"].str.contains(_CYRILLIC_RE, regex=True)]
     # Оставляем последнее исправление при дубликатах (приоритет свежему feedback)
     full_df = full_df.drop_duplicates(subset=["text"], keep="last").reset_index(drop=True)
 
     return full_df
 
 
+def build_vectorizer(
+    max_features: int = 25000,
+    ngram_max: int = 2,
+    min_df: int = 2,
+    use_char_ngrams: bool = True,
+) -> Tuple[Any, Dict[str, object]]:
+    """Создаёт word- или комбинированный word + char_wb TF-IDF векторизатор."""
+    word_tfidf = TfidfVectorizer(
+        max_features=max_features,
+        ngram_range=(1, int(ngram_max)),
+        min_df=min_df,
+        sublinear_tf=True,
+    )
+    if not use_char_ngrams:
+        params: Dict[str, object] = {
+            "max_features": max_features,
+            "ngram_range": [1, int(ngram_max)],
+            "min_df": min_df,
+            "sublinear_tf": True,
+            "use_char_ngrams": False,
+        }
+        return word_tfidf, params
+
+    char_max_features = max(35000, int(max_features) + 10000)
+    char_min_df = max(2, int(min_df))
+    union = FeatureUnion(
+        [
+            ("word", word_tfidf),
+            (
+                "char",
+                TfidfVectorizer(
+                    analyzer="char_wb",
+                    ngram_range=(3, 5),
+                    max_features=char_max_features,
+                    min_df=char_min_df,
+                    sublinear_tf=True,
+                ),
+            ),
+        ]
+    )
+    params = {
+        "max_features": max_features,
+        "char_max_features": char_max_features,
+        "ngram_range": [1, int(ngram_max)],
+        "char_ngram_range": [3, 5],
+        "min_df": min_df,
+        "sublinear_tf": True,
+        "use_char_ngrams": True,
+    }
+    return union, params
+
+
+def build_estimator(
+    algorithm: ModelAlgorithm = "multinomial_nb",
+    alpha: float = 0.3,
+    c_value: float = 1.5,
+    calibrate: bool = True,
+    random_state: int = 42,
+    min_class_count: int = 10,
+) -> Tuple[Any, bool]:
+    """Создаёт классификатор по выбранному алгоритму и флагам калибровки."""
+    if algorithm == "complement_nb":
+        base = ComplementNB(alpha=alpha)
+        can_calibrate = True
+    elif algorithm == "multinomial_nb":
+        base = MultinomialNB(alpha=alpha)
+        can_calibrate = True
+    elif algorithm == "bernoulli_nb":
+        base = BernoulliNB(alpha=alpha)
+        can_calibrate = True
+    elif algorithm == "logistic_regression":
+        return LogisticRegression(max_iter=1000, C=c_value, random_state=random_state), False
+    elif algorithm == "linear_svc":
+        base = LinearSVC(C=min(c_value, 1.0) if c_value == 1.5 else c_value, random_state=random_state)
+        cal_cv = max(2, min(5, int(min_class_count)))
+        return CalibratedClassifierCV(base, cv=cal_cv, method="sigmoid"), True
+    elif algorithm == "ensemble_nb_lr":
+        return (
+            VotingClassifier(
+                estimators=[
+                    ("mnb", MultinomialNB(alpha=alpha)),
+                    (
+                        "lr",
+                        LogisticRegression(max_iter=1000, C=c_value, random_state=random_state),
+                    ),
+                ],
+                voting="soft",
+                weights=[1, 2],
+            ),
+            False,
+        )
+    else:
+        raise ValueError(f"Неизвестный алгоритм обучения: {algorithm}")
+
+    if calibrate and can_calibrate and min_class_count >= 2:
+        cal_cv = max(2, min(5, int(min_class_count)))
+        return CalibratedClassifierCV(base, cv=cal_cv, method="sigmoid"), True
+    return base, False
+
+
 def train_model(
     data_dir: Path = DEFAULT_DATA_DIR,
     models_dir: Path = DEFAULT_MODELS_DIR,
     preprocessing_profile: PreprocessingProfile = "nb_default",
-    alpha: float = 0.5,
-    max_features: int = 15000,
+    algorithm: ModelAlgorithm = "multinomial_nb",
+    use_char_ngrams: bool = True,
+    calibrate: bool = True,
+    alpha: float = 0.3,
+    c_value: float = 1.5,
+    max_features: int = 25000,
+    ngram_max: int = 2,
     min_df: Optional[int] = None,
+    filter_non_russian: bool = True,
     n_splits: int = 10,
     random_state: int = 42,
-) -> Tuple[ComplementNB, TfidfVectorizer, Dict[str, object]]:
+) -> Tuple[Any, Any, Dict[str, object]]:
     """
     Выполняет полный цикл обучения с честной кросс-валидацией без утечки IDF:
-    1. Загрузка и очистка датасетов.
-    2. Оценка Pipeline(TfidfVectorizer, ComplementNB) через StratifiedKFold.
+    1. Загрузка и очистка датасетов (с опциональной фильтрацией нерусских строк).
+    2. Оценка Pipeline(Vectorizer, Classifier) через StratifiedKFold.
     3. Сбор out-of-fold метрик по каждому классу и матрицы ошибок.
     4. Финальное обучение на всём корпусе и сохранение весов + metadata.json.
     """
+    algo_title = ALGORITHM_LABELS.get(algorithm, algorithm)
     print("=" * 60)
-    print("ОБУЧЕНИЕ МОДЕЛИ НАИВНОГО БАЙЕСА (ComplementNB)")
+    print(f"ОБУЧЕНИЕ МОДЕЛИ ({algo_title})")
     print("=" * 60)
 
-    df = load_all_data(data_dir=data_dir)
+    df = load_all_data(data_dir=data_dir, filter_non_russian=filter_non_russian)
     df["clean_text"] = df["text"].apply(lambda t: clean(t, profile=preprocessing_profile))
     df = df[df["clean_text"].str.strip().str.len() > 0].reset_index(drop=True)
 
     X = df["clean_text"]
     y = df["label"]
     class_distribution = {str(k): int(v) for k, v in y.value_counts().to_dict().items()}
+    min_class_count = min(class_distribution.values()) if class_distribution else 2
 
     print(f"\nИтоговый датасет: {len(df)} уникальных записей")
     print(f"Распределение классов: {class_distribution}")
 
     resolved_min_df = min_df if min_df is not None else (2 if len(df) >= 2000 else 1)
+    effective_splits = max(2, min(int(n_splits), int(min_class_count)))
+    fold_min_class_count = max(
+        1,
+        (int(min_class_count) * (effective_splits - 1)) // effective_splits,
+    )
 
-    vectorizer_params = {
-        "max_features": max_features,
-        "ngram_range": [1, 2],
-        "min_df": resolved_min_df,
-        "sublinear_tf": True,
-    }
+    vectorizer_step, vectorizer_params = build_vectorizer(
+        max_features=max_features,
+        ngram_max=ngram_max,
+        min_df=resolved_min_df,
+        use_char_ngrams=use_char_ngrams,
+    )
+    estimator_step, is_calibrated = build_estimator(
+        algorithm=algorithm,
+        alpha=alpha,
+        c_value=c_value,
+        calibrate=calibrate,
+        random_state=random_state,
+        min_class_count=fold_min_class_count,
+    )
 
     pipeline = Pipeline([
-        (
-            "tfidf",
-            TfidfVectorizer(
-                max_features=max_features,
-                ngram_range=(1, 2),
-                min_df=resolved_min_df,
-                sublinear_tf=True,
-            ),
-        ),
-        ("clf", ComplementNB(alpha=alpha)),
+        ("tfidf", vectorizer_step),
+        ("clf", estimator_step),
     ])
 
-    cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
-    print(f"\nЧестная {n_splits}-фолдовая стратифицированная кросс-валидация (Pipeline)...")
+    cv = StratifiedKFold(n_splits=effective_splits, shuffle=True, random_state=random_state)
+    print(f"\nЧестная {effective_splits}-фолдовая стратифицированная кросс-валидация (Pipeline)...")
     scores = cross_val_score(pipeline, X, y, cv=cv, scoring="f1_macro")
     oof_preds = cross_val_predict(pipeline, X, y, cv=cv)
 
@@ -121,8 +269,8 @@ def train_model(
 
     # Финальное обучение на всех данных
     pipeline.fit(X, y)
-    fitted_vectorizer: TfidfVectorizer = pipeline.named_steps["tfidf"]
-    fitted_model: ComplementNB = pipeline.named_steps["clf"]
+    fitted_vectorizer = pipeline.named_steps["tfidf"]
+    fitted_model = pipeline.named_steps["clf"]
 
     target_models_dir = Path(models_dir)
     target_models_dir.mkdir(parents=True, exist_ok=True)
@@ -140,16 +288,28 @@ def train_model(
         if lbl in report_dict
     }
 
+    feature_label = "Word+Char" if use_char_ngrams else "Word"
+    display_algo = (
+        f"{algo_title} ({feature_label}, Calibrated)"
+        if is_calibrated
+        else f"{algo_title} ({feature_label})"
+    )
+
     metadata: Dict[str, object] = {
         "trained_at": datetime.now(timezone.utc).isoformat(),
-        "algorithm": "ComplementNB",
+        "algorithm": display_algo,
+        "algorithm_key": algorithm,
+        "calibrated": is_calibrated,
+        "use_char_ngrams": use_char_ngrams,
         "alpha": alpha,
+        "c_value": c_value,
+        "filter_non_russian": filter_non_russian,
         "preprocessing_profile": preprocessing_profile,
         "vectorizer_params": vectorizer_params,
-        "vocab_size": len(fitted_vectorizer.vocabulary_),
+        "vocab_size": compute_vocab_size(fitted_vectorizer),
         "dataset_size": int(len(df)),
         "class_distribution": class_distribution,
-        "cv_folds": n_splits,
+        "cv_folds": effective_splits,
         "cv_random_state": random_state,
         "cv_f1_macro_mean": f1_mean,
         "cv_f1_macro_std": f1_std,

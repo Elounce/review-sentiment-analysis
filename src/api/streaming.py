@@ -19,6 +19,7 @@ from src.streaming.pipeline import StreamPipeline
 from src.streaming.schemas import (
     AggregatorConfig,
     FloodFilterConfig,
+    NonRussianPolicy,
     SpikeDetectorConfig,
     StreamMessage,
     StreamScoringConfig,
@@ -63,6 +64,8 @@ class StreamAnalyzeRequest(BaseModel):
     max_identical_global: int = Field(default=3, ge=1, le=500)
     ignore_latin_tokens: bool = True
     min_confidence: float = Field(default=0.42, ge=0.0, le=1.0)
+    non_russian_policy: NonRussianPolicy = "neutral"
+    flood_config: Optional[FloodFilterConfig] = None
     spike_config: Optional[SpikeDetectorConfig] = None
 
 
@@ -75,6 +78,9 @@ class StreamReplayRequest(BaseModel):
     max_identical_global: int = Field(default=3, ge=1, le=500)
     ignore_latin_tokens: bool = True
     min_confidence: float = Field(default=0.42, ge=0.0, le=1.0)
+    non_russian_policy: NonRussianPolicy = "neutral"
+    flood_config: Optional[FloodFilterConfig] = None
+    spike_config: Optional[SpikeDetectorConfig] = None
     max_messages: Optional[int] = Field(default=None, ge=1)
 
 
@@ -90,12 +96,17 @@ class StreamSessionStartRequest(BaseModel):
     mode: Literal["replay", "twitch", "youtube"]
     target: Optional[str] = None
     speed: float = Field(default=1.0, gt=0.0, le=50.0)
+    replay_loop: bool = False
+    anchor_to_now: bool = False
     window_seconds: float = Field(default=10.0, gt=0.0, le=3600.0)
     step_seconds: float = Field(default=5.0, gt=0.0, le=600.0)
     apply_flood_filter: bool = True
     max_identical_global: int = Field(default=3, ge=1, le=500)
     ignore_latin_tokens: bool = True
     min_confidence: float = Field(default=0.42, ge=0.0, le=1.0)
+    non_russian_policy: NonRussianPolicy = "neutral"
+    flood_config: Optional[FloodFilterConfig] = None
+    spike_config: Optional[SpikeDetectorConfig] = None
     save_log: bool = False
     log_path: Optional[str] = None
 
@@ -125,6 +136,37 @@ class StreamSessionStatusResponse(BaseModel):
     target: Optional[str] = None
     snapshot: Optional[StreamSnapshot] = None
     error: Optional[str] = None
+
+
+def _build_pipeline_from_request(
+    engine: SentimentEngine,
+    req: StreamAnalyzeRequest | StreamReplayRequest | StreamSessionStartRequest,
+    log_path: Optional[Path] = None,
+) -> StreamPipeline:
+    """Создаёт StreamPipeline с общими настройками фильтрации, окна, всплесков и оценки."""
+    filter_cfg = (
+        req.flood_config.model_copy()
+        if req.flood_config is not None
+        else FloodFilterConfig(
+            enabled=req.apply_flood_filter,
+            max_identical_global=req.max_identical_global,
+        )
+    )
+    return StreamPipeline(
+        engine=engine,
+        filter_config=filter_cfg,
+        aggregator_config=AggregatorConfig(
+            window_seconds=req.window_seconds,
+            step_seconds=req.step_seconds,
+        ),
+        spike_config=req.spike_config,
+        scoring_config=StreamScoringConfig(
+            ignore_latin_tokens=req.ignore_latin_tokens,
+            min_confidence=req.min_confidence,
+            non_russian_policy=req.non_russian_policy,
+        ),
+        log_path=log_path,
+    )
 
 
 def _compute_duration_sec(snapshot: StreamSnapshot) -> float:
@@ -237,7 +279,8 @@ class StreamSessionManager:
                 connector = ReplayConnector(
                     log_path=log_path,
                     speed=config.speed,
-                    anchor_to_now=False,
+                    anchor_to_now=config.anchor_to_now,
+                    loop=config.replay_loop,
                 )
             elif config.mode == "twitch":
                 assert config.target is not None
@@ -257,20 +300,9 @@ class StreamSessionManager:
                     PROJECT_ROOT / "data" / "logs" / f"stream_{config.mode}_{ts_tag}.jsonl"
                 )
 
-            pipeline = StreamPipeline(
+            pipeline = _build_pipeline_from_request(
                 engine=eng,
-                filter_config=FloodFilterConfig(
-                    enabled=config.apply_flood_filter,
-                    max_identical_global=config.max_identical_global,
-                ),
-                aggregator_config=AggregatorConfig(
-                    window_seconds=config.window_seconds,
-                    step_seconds=config.step_seconds,
-                ),
-                scoring_config=StreamScoringConfig(
-                    ignore_latin_tokens=config.ignore_latin_tokens,
-                    min_confidence=config.min_confidence,
-                ),
+                req=config,
                 log_path=resolved_log_path,
             )
 
@@ -396,22 +428,7 @@ def analyze_stream(
         for item in payload.messages
     ]
 
-    pipeline = StreamPipeline(
-        engine=engine,
-        filter_config=FloodFilterConfig(
-            enabled=payload.apply_flood_filter,
-            max_identical_global=payload.max_identical_global,
-        ),
-        aggregator_config=AggregatorConfig(
-            window_seconds=payload.window_seconds,
-            step_seconds=payload.step_seconds,
-        ),
-        spike_config=payload.spike_config,
-        scoring_config=StreamScoringConfig(
-            ignore_latin_tokens=payload.ignore_latin_tokens,
-            min_confidence=payload.min_confidence,
-        ),
-    )
+    pipeline = _build_pipeline_from_request(engine=engine, req=payload)
     try:
         snapshot = pipeline.ingest(stream_messages)
     except FileNotFoundError as exc:
@@ -454,21 +471,7 @@ def replay_stream(
     if req.max_messages is not None:
         messages = messages[: req.max_messages]
 
-    pipeline = StreamPipeline(
-        engine=engine,
-        filter_config=FloodFilterConfig(
-            enabled=req.apply_flood_filter,
-            max_identical_global=req.max_identical_global,
-        ),
-        aggregator_config=AggregatorConfig(
-            window_seconds=req.window_seconds,
-            step_seconds=req.step_seconds,
-        ),
-        scoring_config=StreamScoringConfig(
-            ignore_latin_tokens=req.ignore_latin_tokens,
-            min_confidence=req.min_confidence,
-        ),
-    )
+    pipeline = _build_pipeline_from_request(engine=engine, req=req)
     try:
         snapshot = pipeline.ingest(messages)
     except FileNotFoundError as exc:

@@ -16,20 +16,31 @@
 ## 2. Текущая архитектура («Ядро + Адаптеры»)
 
 1. **Универсальное ML-ядро (`src/core/`):**
-   - `src/core/schemas.py` — Pydantic v2 схемы (`MessageInput`, `PredictionResult`, `BatchPredictRequest`, `BatchPredictResponse`, `FeedbackRequest`, `ModelInfoResponse`, `RetrainResponse`).
+   - `src/core/schemas.py` — Pydantic v2 схемы (`MessageInput`, `PredictionResult`, `BatchPredictRequest`, `BatchPredictResponse`, `FeedbackRequest`, `ModelInfoResponse`, `RetrainRequest`, `RetrainResponse`).
    - `src/core/preprocess.py` — предобработка с кэшированием лемматизации `pymorphy3` (`@lru_cache(maxsize=50000)`).
-   - `src/core/engine.py` — потокобезопасный `SentimentEngine` (`predict`, `predict_batch`, `explain`, `explain_vector`, `save_feedback`, `reload`, `get_info`).
-   - `src/core/trainer.py` — честное обучение через `Pipeline([TfidfVectorizer, ComplementNB])` и `StratifiedKFold(n_splits=10, shuffle=True, random_state=42)` с сохранением `models/metadata.json`.
-   - `src/preprocess.py` и `src/train.py` — обратно совместимые обёртки для CLI и скриптов из `src/experiments/`.
+   - `src/core/engine.py` — потокобезопасный `SentimentEngine` (`predict`, `predict_batch`, `explain`, `explain_vector` для `TfidfVectorizer`/`FeatureUnion` и калиброванных/ансамблевых моделей, `save_feedback`, `reload`, `get_info`).
+   - `src/core/trainer.py` — честное обучение через `Pipeline` + `StratifiedKFold(n_splits=10, shuffle=True, random_state=42)` с выбором алгоритма (`multinomial_nb`, `complement_nb`, `bernoulli_nb`, `logistic_regression`, `linear_svc`, `ensemble_nb_lr`), комбинированными признаками `Word + Char-wb` (`FeatureUnion`), калибровкой `CalibratedClassifierCV`, фильтрацией нерусских строк при обучении (`filter_non_russian=True`), опциональным `data/stream_corpus.csv` и сохранением `models/metadata.json`.
+   - `src/preprocess.py` и `src/train.py` — обратно совместимые обёртки для CLI (с поддержкой флагов настройки обучения) и скриптов из `src/experiments/`.
 
-2. **REST API (`src/api/main.py`):**
-   - FastAPI-сервис поверх `SentimentEngine` с маршрутами: `/health`, `/api/v1/model-info`, `/api/v1/predict`, `/api/v1/predict-batch`, `/api/v1/feedback`, `/api/v1/retrain`.
+2. **Потоковый адаптер (`src/streaming/`):**
+   - `src/streaming/schemas.py` — модели и конфигурации потока (`StreamMessage`, `ScoredStreamMessage`, `FloodFilterConfig`, `AggregatorConfig`, `SpikeDetectorConfig`, `StreamScoringConfig`, `TimelinePoint`, `SpikeEvent`, `StreamSummary`, `StreamSnapshot`).
+   - `src/streaming/filters.py` — `FloodFilter` (короткие сообщения, авторский флуд, глобальная дедупликация).
+   - `src/streaming/aggregator.py` — `SlidingWindowAggregator` (группировка по `timestamp`, скорость потока, `sentiment_index`, поддержка `non_russian_policy`).
+   - `src/streaming/spike_detector.py` — каузальный `SpikeDetector` (`positive_surge`, `negative_surge`, `volume_surge`).
+   - `src/streaming/connectors.py` — `ReplayConnector` (`.jsonl`/`.csv`, `loop`, `anchor_to_now`), `TwitchIRCConnector` (stdlib `socket`), `YouTubeLiveConnector` (ленивый импорт опционального `pytchat`).
+   - `src/streaming/pipeline.py` — `StreamPipeline` (запись полных необработанных логов `.jsonl` на диск и в память, экспорт `.csv`, фильтрация латиницы при оценке без изменения исходного `text`, порог уверенности `min_confidence`).
 
-3. **Веб-адаптер (`app/streamlit_app.py`):**
-   - Вкладка 1 («Анализ сообщений»): пакетная загрузка CSV/TXT или ручной ввод, графики распределения, карточки сообщений с триггерами (`feature_log_prob_`), форма обратной связи (`data/feedback.csv`), экспорт CSV (`utf-8-sig`) и кнопка переобучения.
-   - Вкладка 2 («Качество модели и бенчмарк»): метрики текущей модели и матрица ошибок из `models/metadata.json`, а также таблица и графики сравнения 7 алгоритмов из `models/benchmark.json`.
+3. **REST API (`src/api/`):**
+   - `src/api/main.py` — FastAPI-сервис поверх `SentimentEngine` с маршрутами: `/health`, `/api/v1/model-info`, `/api/v1/predict`, `/api/v1/predict-batch`, `/api/v1/feedback`, `/api/v1/retrain` (принимает `RetrainRequest`).
+   - `src/api/streaming.py` — потокобезопасный `StreamSessionManager` и маршруты `/api/v1/stream/{analyze,replay,status,session/start,session/step,session/stop,log/jsonl,log/csv}`.
 
-4. **База знаний (`docs/`) и трекер развития (`ROADMAP.md`):**
+4. **Веб-адаптер (`app/streamlit_app.py`, `app/streaming_tab.py`):**
+   - Боковое меню: выбор алгоритма, `Word + Char-wb`, `CalibratedCV`, профиля предобработки, `alpha`, `C`, `max_features`, `ngram_range`, фильтра нерусских строк и кнопка переобучения.
+   - Вкладка 1 («Анализ сообщений»): пакетная загрузка CSV/TXT или ручной ввод, графики распределения, карточки сообщений с триггерами, форма обратной связи (`data/feedback.csv`), экспорт CSV (`utf-8-sig`).
+   - Вкладка 2 («Потоковый анализ», `app/streaming_tab.py`): работа в одном процессе через `SentimentEngine` + `StreamPipeline` без обязательного `uvicorn`; выбор источника (`Replay Mode` с загрузкой/выбором сохранённых логов, `Twitch IRC`, `YouTube Live`), кривая тональности, скорость потока, маркеры всплесков, лента с фильтрами, скачивание логов `.jsonl`/`.csv`, быстрая разметка в `feedback.csv` и дообучение по размеченному CSV (`data/stream_corpus.csv`), расширенные настройки всплесков и флуд-фильтра.
+   - Вкладка 3 («Качество модели и бенчмарк»): метрики текущей модели и матрица ошибок из `models/metadata.json`, а также таблица и графики сравнения 11 конфигураций из `models/benchmark.json`.
+
+5. **База знаний (`docs/`) и трекер развития (`ROADMAP.md`):**
    - `docs/01_sentiment_methods.md` — обзор методов (словари, Байес, линейные, бустинг, FastText, RuBERT, LLM).
    - `docs/02_naive_bayes_and_nlp.md` — разбор пайплайна проекта.
    - `docs/03_architecture_and_streaming.md` — концепция «Ядро + Адаптеры» и потоковый анализ трансляций.
@@ -39,10 +50,10 @@
 
 ## 3. Принятые проектные решения (важно сохранять)
 
-1. **Без разрушающего схлопывания букв:** повторы символов (например, `огоооонь`) не схлопываются в `preprocess.py`, чтобы не терять информацию об интенсивности эмоции при дальнейшем сравнении методов.
-2. **Профили предобработки:** поддерживаются `"nb_default"` (нижний регистр, очистка `@упоминаний`, нормализация сленга по `data/slang_dict.csv`, удаление шума, лемматизация, склейка отрицаний `не_`, `нет_`, `ни_`) и `"minimal"` (только удаление URL/HTML/email и лишних пробелов). Исходный `text` всегда сохраняется без изменений.
-3. **Временные метки:** в `MessageInput` и `PredictionResult` заложено опциональное поле `timestamp: datetime | None = None` со сквозным пробросом (поле `source` сознательно не добавлялось).
-4. **Совместимость со Streamlit Cloud:** `app/streamlit_app.py` вызывает `SentimentEngine` напрямую в одном процессе (не требует запущенного `uvicorn`), а FastAPI используется для внешних клиентов и будущих адаптеров.
+1. **Без разрушающего схлопывания букв:** повторы символов (например, `огоооонь`) не схлопываются в `preprocess.py`, чтобы не терять информацию об интенсивности эмоции при дальнейшем сравнении методов. Устойчивость к опечаткам и словоформам обеспечивается через символьные n-граммы (`char_wb 3–5`) и фильтрацию латиницы/флуда на уровне потокового адаптера (`src/streaming/`).
+2. **Профили предобработки:** поддерживаются `"nb_default"` (нижний регистр, очистка `@упоминаний`, нормализация сленга по `data/slang_dict.csv`, удаление шума, лемматизация, склейка отрицаний `не_`, `нет_`, `ни_`) и `"minimal"` (только удаление URL/HTML/email и лишних пробелов). Исходный `text` всегда сохраняется без изменений, в том числе в сырых логах `.jsonl` и результатах потокового анализа.
+3. **Временные метки:** в `MessageInput` и `PredictionResult` заложено опциональное поле `timestamp: datetime | None = None` со сквозным пробросом (поле `source` для потоковых источников хранится в `StreamMessage`).
+4. **Совместимость со Streamlit Cloud:** `app/streamlit_app.py` и `app/streaming_tab.py` вызывают `SentimentEngine` и `StreamPipeline` напрямую в одном процессе (не требуют запущенного `uvicorn`), а `pytchat` загружается лениво и не включён в `requirements.txt`.
 5. **Стиль документации:** в `README.md`, `ROADMAP.md` и `docs/` не используются эмодзи; изложение ведется в техническом академическом стиле.
 6. **Научная строгость:** кросс-валидация выполняется только внутри `Pipeline` (без утечки статистики IDF между фолдами). Авторизация на `/api/v1/retrain` не требуется, пока проект не открыт как публичный сервис записи.
 
@@ -50,19 +61,24 @@
 
 ## 4. Текущие данные и метрики
 
-- **Корпус обучения (`12 716` уникальных записей):**
+- **Корпус обучения (`12 614` очищенных русскоязычных записей; исходный корпус `12 719` минус `105` чисто английских строк при `filter_non_russian=True`):**
   - `data/external_corpus.csv` (`12 000` записей: `7 500` из RuReviews + `4 500` из RuSentiTweet, строго по `4 000` на класс) — скрипт воспроизведения: `src/prepare_data.py`.
-  - Локальные наборы: `data/reviews.csv` (`303`), `data/Dataset.csv` (`600`), `data/extra_sentiment.csv` (`60`), `data/feedback.csv` (`4`).
-- **Текущая модель (`models/metadata.json`):** `ComplementNB(alpha=0.5)`, `vocab_size = 15000`, `CV F1-macro = 0.6457 ± 0.0138` (`positive`: `0.7476`, `negative`: `0.6655`, `neutral`: `0.5242`).
-- **Бенчмарк 7 моделей (`src/experiments/benchmark.py`, `models/benchmark.json`, 5-Fold CV):**
-  - `SGDClassifier (log_loss)`: `F1 = 0.6665`, `Infer 1k = 43.86 мс`
-  - `LogisticRegression (C=1.0)`: `F1 = 0.6665`, `Infer 1k = 95.86 мс`
-  - `MultinomialNB (alpha=0.5)`: `F1 = 0.6583`, `Infer 1k = 46.55 мс`
-  - `BernoulliNB (alpha=0.5)`: `F1 = 0.6469`, `Infer 1k = 62.81 мс`
-  - `ComplementNB (alpha=1.0)`: `F1 = 0.6468`, `Infer 1k = 45.35 мс`
-  - `ComplementNB (alpha=0.5)`: `F1 = 0.6455`, `Infer 1k = 44.59 мс`
-  - `LinearSVC (C=1.0)`: `F1 = 0.6436`, `Infer 1k = 45.64 мс`
-- **Автотесты (`tests/test_core.py`, `tests/test_api.py`):** 8 тестов (`pytest`).
+  - Локальные наборы: `data/reviews.csv` (`303`), `data/Dataset.csv` (`600`), `data/extra_sentiment.csv` (`60`), `data/feedback.csv` (`4`), опциональный `data/stream_corpus.csv` (подхватывается автоматически при наличии).
+  - Демо-лог для `Replay Mode`: `data/demo_stream_chat.jsonl` (`146` записей). Живые пользовательские логи в `data/logs/` исключены из Git через `.gitignore`.
+- **Текущая модель (`models/metadata.json`):** `MultinomialNB (Word+Char, Calibrated)` (`alpha=0.3`, `CalibratedClassifierCV(cv=5, method="sigmoid")`, `FeatureUnion` 25k word 1–2 + 35k char_wb 3–5, `vocab_size = 56977`), `10-Fold CV F1-macro = 0.6740 ± 0.0076` (`positive`: `0.7728`, `negative`: `0.6664`, `neutral`: `0.5830`).
+- **Бенчмарк 11 конфигураций (`src/experiments/benchmark.py`, `models/benchmark.json`, 5-Fold CV):**
+  - `Ensemble MNB+LR (Word+Char)`: `F1 = 0.6818`, `Infer 1k = 77.41 мс`
+  - `LogisticRegression (Word+Char)`: `F1 = 0.6786`, `Infer 1k = 77.13 мс`
+  - `MultinomialNB (Word+Char, Cal)`: `F1 = 0.6719`, `Infer 1k = 102.13 мс`
+  - `ComplementNB (Word+Char, Cal)`: `F1 = 0.6701`, `Infer 1k = 92.49 мс`
+  - `SGDClassifier (log_loss)`: `F1 = 0.6663`, `Infer 1k = 11.85 мс`
+  - `LogisticRegression (C=1.0)`: `F1 = 0.6657`, `Infer 1k = 12.37 мс`
+  - `MultinomialNB (alpha=0.5)`: `F1 = 0.6580`, `Infer 1k = 12.58 мс`
+  - `BernoulliNB (alpha=0.5)`: `F1 = 0.6512`, `Infer 1k = 13.35 мс`
+  - `ComplementNB (alpha=1.0)`: `F1 = 0.6470`, `Infer 1k = 11.97 мс`
+  - `ComplementNB (alpha=0.5)`: `F1 = 0.6435`, `Infer 1k = 11.99 мс`
+  - `LinearSVC (C=1.0)`: `F1 = 0.6425`, `Infer 1k = 12.17 мс`
+- **Автотесты (`tests/`):** `51` тест (`pytest`) в `test_core.py`, `test_api.py`, `test_streaming.py`, `test_connectors.py`, `test_api_streaming.py`.
 
 ---
 
@@ -88,16 +104,15 @@ uv pip install -r requirements.txt -r requirements-dev.txt --python .venv
 
 ---
 
-## 6. Следующий запланированный этап (Вариант 2)
+## 6. Следующие возможные шаги развития
 
-Реализация первого нового потокового адаптера поверх `src/core/` и `src/api/` — **анализ динамики сообщений трансляций в реальном времени**:
-1. Агрегация временных рядов по `timestamp` (скользящее окно настроений + скорость потока сообщений в секунду).
-2. Детектор всплесков (Spike Detection) для поиска ключевых моментов эфира (хайлайтов и волн негатива).
-3. Подключение к живому чату (например, YouTube Live через `pytchat` / Twitch IRC) + режим оффлайн-симуляции (`Replay Mode` по записанному логу) для надежного показа на конференциях.
-4. Отдельная вкладка или страница с живой кривой настроения и лентой сообщений.
+Потоковый адаптер (ветка «Анализ динамики сообщений трансляций в реальном времени»), калибровка вероятностей, комбинированные признаки `Word + Char-wb`, запись полных логов и расширенные настройки в UI/API уже реализованы. Дальнейшие направления (по приоритету):
+1. Накопление и разметка реальных логов трансляций (из `data/logs/` → `data/stream_corpus.csv` / `data/feedback.csv`) для дообучения доменной модели под живой чат.
+2. Полировка UX по `ROADMAP.md` §1 (кнопки готовых тестовых примеров в 1 клик, экспорт в `.xlsx`, защита админ-кнопок переобучения паролем для публичного деплоя).
+3. Подключение дополнительных адаптеров поверх `src/api/` (`ROADMAP.md` §4: Telegram-бот, PostgreSQL + Celery) или аспектного анализа (`ROADMAP.md` §3).
 
 ---
 
 ## 7. Стартовый промпт для нового чата
 
-> Изучи файл `docs/05_handoff.md`, `ROADMAP.md` и структуру проекта. Продолжаем работу с текущего состояния репозитория: ядро (`src/core/`), FastAPI (`src/api/`), корпус на 12 716 сообщений и бенчмарк готовы. Следующий шаг — ...
+> Изучи файл `docs/05_handoff.md`, `ROADMAP.md` и структуру проекта. Продолжаем работу с текущего состояния репозитория: ядро (`src/core/`), потоковый адаптер (`src/streaming/`), FastAPI (`src/api/`), UI Streamlit (`app/`), калиброванная модель `MultinomialNB (Word+Char)` (`F1 = 0.6740`) и 51 автотест готовы. Следующий шаг — ...

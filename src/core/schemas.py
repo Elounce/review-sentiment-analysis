@@ -1,7 +1,16 @@
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
+
+ModelAlgorithm = Literal[
+    "multinomial_nb",
+    "complement_nb",
+    "bernoulli_nb",
+    "logistic_regression",
+    "linear_svc",
+    "ensemble_nb_lr",
+]
 
 
 class MessageInput(BaseModel):
@@ -94,6 +103,20 @@ class ModelInfoResponse(BaseModel):
     trained_at: Optional[str] = None
     feedback_count: int = 0
     metadata: Optional[Dict[str, object]] = None
+
+
+class RetrainRequest(BaseModel):
+    """Параметры переобучения модели классификации тональности."""
+
+    algorithm: ModelAlgorithm = "multinomial_nb"
+    preprocessing_profile: Literal["nb_default", "minimal"] = "nb_default"
+    use_char_ngrams: bool = True
+    calibrate: bool = True
+    alpha: float = Field(default=0.3, gt=0.0, le=10.0)
+    c_value: float = Field(default=1.5, gt=0.0, le=20.0)
+    max_features: int = Field(default=25000, ge=1000, le=100000)
+    ngram_max: int = Field(default=2, ge=1, le=3)
+    filter_non_russian: bool = True
 
 
 class RetrainResponse(BaseModel):

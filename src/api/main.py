@@ -3,6 +3,7 @@ from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request
 
+from src.api.streaming import StreamSessionManager, router as streaming_router
 from src.core.engine import SentimentEngine
 from src.core.schemas import (
     BatchPredictRequest,
@@ -24,7 +25,12 @@ def create_app(engine: Optional[SentimentEngine] = None) -> FastAPI:
     async def lifespan(fastapi_app: FastAPI):
         if getattr(fastapi_app.state, "engine", None) is None:
             fastapi_app.state.engine = SentimentEngine()
-        yield
+        try:
+            yield
+        finally:
+            manager = getattr(fastapi_app.state, "stream_manager", None)
+            if manager is not None:
+                manager.stop()
 
     fastapi_app = FastAPI(
         title="Message Sentiment Core API",
@@ -43,6 +49,18 @@ def create_app(engine: Optional[SentimentEngine] = None) -> FastAPI:
             eng = SentimentEngine()
             request.app.state.engine = eng
         return eng
+
+    def _resolve_app_engine() -> SentimentEngine:
+        eng = getattr(fastapi_app.state, "engine", None)
+        if eng is None:
+            eng = SentimentEngine()
+            fastapi_app.state.engine = eng
+        return eng
+
+    fastapi_app.state.stream_manager = StreamSessionManager(
+        engine=engine,
+        engine_getter=_resolve_app_engine,
+    )
 
     @fastapi_app.get("/health", summary="Проверка работоспособности сервиса")
     def health(request: Request):
@@ -111,6 +129,8 @@ def create_app(engine: Optional[SentimentEngine] = None) -> FastAPI:
         )
         eng.reload()
         return RetrainResponse(status="retrained", model_info=eng.get_info())
+
+    fastapi_app.include_router(streaming_router)
 
     return fastapi_app
 

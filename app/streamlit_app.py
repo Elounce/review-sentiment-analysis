@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from app.streaming_tab import render_streaming_tab
 from src.core.engine import SentimentEngine
 from src.core.trainer import train_model
 
@@ -173,7 +174,9 @@ if not model_info.model_loaded:
     )
     st.stop()
 
-tab_analyzer, tab_metrics = st.tabs(["💬 Анализ сообщений", "📈 Качество модели и бенчмарк"])
+tab_analyzer, tab_streaming, tab_metrics = st.tabs(
+    ["💬 Анализ сообщений", "📡 Потоковый анализ", "📈 Качество модели и бенчмарк"]
+)
 
 # ==========================================
 # ВКЛАДКА 1: АНАЛИЗ СООБЩЕНИЙ
@@ -348,7 +351,13 @@ with tab_analyzer:
         )
 
 # ==========================================
-# ВКЛАДКА 2: КАЧЕСТВО МОДЕЛИ И БЕНЧМАРК
+# ВКЛАДКА 2: ПОТОКОВЫЙ АНАЛИЗ
+# ==========================================
+with tab_streaming:
+    render_streaming_tab(engine)
+
+# ==========================================
+# ВКЛАДКА 3: КАЧЕСТВО МОДЕЛИ И БЕНЧМАРК
 # ==========================================
 with tab_metrics:
     st.subheader("Оценка текущей модели (из models/metadata.json)")

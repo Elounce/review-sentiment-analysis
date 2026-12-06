@@ -1,0 +1,146 @@
+{"offset_sec": 0.0, "timestamp": "2026-05-15T14:00:00+00:00", "author": "alexei_dev", "text": "Всем привет, трансляция уже началась?", "source": "replay"}
+{"offset_sec": 1.4, "timestamp": "2026-05-15T14:00:01.400000+00:00", "author": "maria_ml", "text": "Да, картинка пошла, ждём спикера.", "source": "replay"}
+{"offset_sec": 2.9, "timestamp": "2026-05-15T14:00:02.900000+00:00", "author": "ivan_k", "text": "Какая сегодня тема доклада?", "source": "replay"}
+{"offset_sec": 3.7, "timestamp": "2026-05-15T14:00:03.700000+00:00", "author": "viktoria_s", "text": "Сколько длится доклад по расписанию?", "source": "replay"}
+{"offset_sec": 4.5, "timestamp": "2026-05-15T14:00:04.500000+00:00", "author": "olga_ds", "text": "Потоковый анализ тональности на Python.", "source": "replay"}
+{"offset_sec": 6.1, "timestamp": "2026-05-15T14:00:06.100000+00:00", "author": "dmitry_spb", "text": "Запись конференции потом выложат на канал?", "source": "replay"}
+{"offset_sec": 7.6, "timestamp": "2026-05-15T14:00:07.600000+00:00", "author": "moderator", "text": "Запись будет доступна после завершения секции.", "source": "replay"}
+{"offset_sec": 9.2, "timestamp": "2026-05-15T14:00:09.200000+00:00", "author": "sergey_v", "text": "Подключился из Казани, всем добрый день.", "source": "replay"}
+{"offset_sec": 10.8, "timestamp": "2026-05-15T14:00:10.800000+00:00", "author": "elena_nlp", "text": "Интересно, какую модель они выбрали для классификации.", "source": "replay"}
+{"offset_sec": 12.3, "timestamp": "2026-05-15T14:00:12.300000+00:00", "author": "artem_p", "text": "Вроде бы на прошлом стенде показывали TF-IDF и байесовский классификатор.", "source": "replay"}
+{"offset_sec": 13.9, "timestamp": "2026-05-15T14:00:13.900000+00:00", "author": "nikita_r", "text": "Слайды видны, микрофон работает нормально.", "source": "replay"}
+{"offset_sec": 14.7, "timestamp": "2026-05-15T14:00:14.700000+00:00", "author": "anton_k", "text": "Посмотрим, какие графики выведут на экран.", "source": "replay"}
+{"offset_sec": 15.5, "timestamp": "2026-05-15T14:00:15.500000+00:00", "author": "kate_m", "text": "А репозиторий проекта открыт на GitHub?", "source": "replay"}
+{"offset_sec": 17.0, "timestamp": "2026-05-15T14:00:17+00:00", "author": "vlad_sys", "text": "Посмотрим, как поведёт себя пайплайн под нагрузкой.", "source": "replay"}
+{"offset_sec": 18.6, "timestamp": "2026-05-15T14:00:18.600000+00:00", "author": "anna_qa", "text": "В программе указано, что демо продлится около двух минут.", "source": "replay"}
+{"offset_sec": 20.1, "timestamp": "2026-05-15T14:00:20.100000+00:00", "author": "timur_ai", "text": "Любопытно увидеть метрики задержки на один батч.", "source": "replay"}
+{"offset_sec": 21.7, "timestamp": "2026-05-15T14:00:21.700000+00:00", "author": "pavel_m", "text": "Сколько классов тональности предсказывает модель?", "source": "replay"}
+{"offset_sec": 23.3, "timestamp": "2026-05-15T14:00:23.300000+00:00", "author": "olga_ds", "text": "Три класса: позитив, нейтраль и негатив.", "source": "replay"}
+{"offset_sec": 24.8, "timestamp": "2026-05-15T14:00:24.800000+00:00", "author": "roman_g", "text": "Пока вводная часть, дальше должен быть живой стенд.", "source": "replay"}
+{"offset_sec": 26.4, "timestamp": "2026-05-15T14:00:26.400000+00:00", "author": "irina_b", "text": "Обработка текста без нейросетей обычно работает очень быстро.", "source": "replay"}
+{"offset_sec": 27.9, "timestamp": "2026-05-15T14:00:27.900000+00:00", "author": "denis_k", "text": "Кто-нибудь знает, используется ли лемматизация?", "source": "replay"}
+{"offset_sec": 29.5, "timestamp": "2026-05-15T14:00:29.500000+00:00", "author": "maria_ml", "text": "Да, на слайде указан pymorphy3 для русского языка.", "source": "replay"}
+{"offset_sec": 31.1, "timestamp": "2026-05-15T14:00:31.100000+00:00", "author": "alexei_dev", "text": "Переходим к демонстрации работы потокового адаптера.", "source": "replay"}
+{"offset_sec": 32.6, "timestamp": "2026-05-15T14:00:32.600000+00:00", "author": "sergey_v", "text": "Показывают архитектуру и схему скользящего окна.", "source": "replay"}
+{"offset_sec": 34.2, "timestamp": "2026-05-15T14:00:34.200000+00:00", "author": "ivan_k", "text": "Ждём запуска живого потока сообщений.", "source": "replay"}
+{"offset_sec": 35.8, "timestamp": "2026-05-15T14:00:35.800000+00:00", "author": "elena_nlp", "text": "Сейчас откроют дашборд с графиком.", "source": "replay"}
+{"offset_sec": 37.2, "timestamp": "2026-05-15T14:00:37.200000+00:00", "author": "dmitry_spb", "text": "Начинается показ живой кривой настроений.", "source": "replay"}
+{"offset_sec": 38.6, "timestamp": "2026-05-15T14:00:38.600000+00:00", "author": "artem_p", "text": "Поток сообщений пошёл в реальном времени.", "source": "replay"}
+{"offset_sec": 40.1, "timestamp": "2026-05-15T14:00:40.100000+00:00", "author": "alexei_dev", "text": "Огоооонь, демо просто супер!", "source": "replay"}
+{"offset_sec": 40.5, "timestamp": "2026-05-15T14:00:40.500000+00:00", "author": "maria_ml", "text": "Отличный результат, очень круто сделано!", "source": "replay"}
+{"offset_sec": 40.9, "timestamp": "2026-05-15T14:00:40.900000+00:00", "author": "ivan_k", "text": "Шикарный доклад, всё чётко и понятно!", "source": "replay"}
+{"offset_sec": 41.3, "timestamp": "2026-05-15T14:00:41.300000+00:00", "author": "olga_ds", "text": "Восхитительная подача материала, браво!", "source": "replay"}
+{"offset_sec": 41.7, "timestamp": "2026-05-15T14:00:41.700000+00:00", "author": "dmitry_spb", "text": "Сууупер, график реагирует мгновенно!", "source": "replay"}
+{"offset_sec": 42.1, "timestamp": "2026-05-15T14:00:42.100000+00:00", "author": "sergey_v", "text": "Очень классная визуализация и понятный интерфейс!", "source": "replay"}
+{"offset_sec": 42.5, "timestamp": "2026-05-15T14:00:42.500000+00:00", "author": "elena_nlp", "text": "Прекрасная работа, лучшая демонстрация на секции!", "source": "replay"}
+{"offset_sec": 42.9, "timestamp": "2026-05-15T14:00:42.900000+00:00", "author": "artem_p", "text": "Крутая идея с детекцией всплесков, очень полезно!", "source": "replay"}
+{"offset_sec": 43.3, "timestamp": "2026-05-15T14:00:43.300000+00:00", "author": "nikita_r", "text": "Отлично работает, задержка минимальная, молодцы!", "source": "replay"}
+{"offset_sec": 43.7, "timestamp": "2026-05-15T14:00:43.700000+00:00", "author": "kate_m", "text": "Очень понравилось объяснение про сленг и лемматизацию!", "source": "replay"}
+{"offset_sec": 44.1, "timestamp": "2026-05-15T14:00:44.100000+00:00", "author": "vlad_sys", "text": "Топчик, всё работает стабильно и красиво!", "source": "replay"}
+{"offset_sec": 44.5, "timestamp": "2026-05-15T14:00:44.500000+00:00", "author": "anna_qa", "text": "Замечательный инструмент для анализа прямых эфиров!", "source": "replay"}
+{"offset_sec": 44.9, "timestamp": "2026-05-15T14:00:44.900000+00:00", "author": "timur_ai", "text": "Потрясающий отклик, триггеры определяются точно!", "source": "replay"}
+{"offset_sec": 45.3, "timestamp": "2026-05-15T14:00:45.300000+00:00", "author": "pavel_m", "text": "Великолепный доклад, огромное спасибо команде!", "source": "replay"}
+{"offset_sec": 45.7, "timestamp": "2026-05-15T14:00:45.700000+00:00", "author": "roman_g", "text": "Очень крутой проект, желаю успехов на защите!", "source": "replay"}
+{"offset_sec": 46.1, "timestamp": "2026-05-15T14:00:46.100000+00:00", "author": "irina_b", "text": "Шикарно! Прямо видно, как кривая пошла вверх!", "source": "replay"}
+{"offset_sec": 46.5, "timestamp": "2026-05-15T14:00:46.500000+00:00", "author": "denis_k", "text": "Отличное качество кода и продуманная архитектура!", "source": "replay"}
+{"offset_sec": 46.9, "timestamp": "2026-05-15T14:00:46.900000+00:00", "author": "oleg_z", "text": "Офигенная презентация, всё супер наглядно!", "source": "replay"}
+{"offset_sec": 47.3, "timestamp": "2026-05-15T14:00:47.300000+00:00", "author": "sveta_n", "text": "Класс! Очень нравится такой живой формат показа!", "source": "replay"}
+{"offset_sec": 47.7, "timestamp": "2026-05-15T14:00:47.700000+00:00", "author": "max_pro", "text": "Здорово сделано, фильтр флуда вообще в тему!", "source": "replay"}
+{"offset_sec": 48.1, "timestamp": "2026-05-15T14:00:48.100000+00:00", "author": "yulia_t", "text": "Спасибо за полезный доклад, было очень интересно!", "source": "replay"}
+{"offset_sec": 48.5, "timestamp": "2026-05-15T14:00:48.500000+00:00", "author": "andrey_l", "text": "Превосходная точность на живых комментариях!", "source": "replay"}
+{"offset_sec": 48.9, "timestamp": "2026-05-15T14:00:48.900000+00:00", "author": "viktor_s", "text": "Крутяк, обязательно посмотрю репозиторий после конфы!", "source": "replay"}
+{"offset_sec": 49.3, "timestamp": "2026-05-15T14:00:49.300000+00:00", "author": "marina_k", "text": "Лучший стенд сегодняшнего дня, всё супер!", "source": "replay"}
+{"offset_sec": 49.7, "timestamp": "2026-05-15T14:00:49.700000+00:00", "author": "egor_d", "text": "Очень достойный результат, респект авторам!", "source": "replay"}
+{"offset_sec": 50.1, "timestamp": "2026-05-15T14:00:50.100000+00:00", "author": "alexei_dev", "text": "Мощно, даже удлинённые буквы распознаёт отлично!", "source": "replay"}
+{"offset_sec": 50.5, "timestamp": "2026-05-15T14:00:50.500000+00:00", "author": "maria_ml", "text": "Прекрасный баланс скорости и качества классификации!", "source": "replay"}
+{"offset_sec": 50.9, "timestamp": "2026-05-15T14:00:50.900000+00:00", "author": "ivan_k", "text": "Очень впечатляет, всё работает без единого сбоя!", "source": "replay"}
+{"offset_sec": 51.3, "timestamp": "2026-05-15T14:00:51.300000+00:00", "author": "olga_ds", "text": "Отличная идея запускать всё в одном процессе!", "source": "replay"}
+{"offset_sec": 51.7, "timestamp": "2026-05-15T14:00:51.700000+00:00", "author": "dmitry_spb", "text": "Блестяще, графики просто загляденье!", "source": "replay"}
+{"offset_sec": 52.1, "timestamp": "2026-05-15T14:00:52.100000+00:00", "author": "sergey_v", "text": "Кайф, живая аналитика работает как часы!", "source": "replay"}
+{"offset_sec": 52.5, "timestamp": "2026-05-15T14:00:52.500000+00:00", "author": "elena_nlp", "text": "Замечательное выступление, всё максимально понятно!", "source": "replay"}
+{"offset_sec": 52.9, "timestamp": "2026-05-15T14:00:52.900000+00:00", "author": "artem_p", "text": "Красота, всплеск позитива зафиксирован идеально!", "source": "replay"}
+{"offset_sec": 53.3, "timestamp": "2026-05-15T14:00:53.300000+00:00", "author": "nikita_r", "text": "Великолепно, спасибо за подробный разбор!", "source": "replay"}
+{"offset_sec": 53.7, "timestamp": "2026-05-15T14:00:53.700000+00:00", "author": "kate_m", "text": "Очень крутой результат, молодцы ребята!", "source": "replay"}
+{"offset_sec": 54.1, "timestamp": "2026-05-15T14:00:54.100000+00:00", "author": "vlad_sys", "text": "Суперский проект, всё сделано на высшем уровне!", "source": "replay"}
+{"offset_sec": 54.5, "timestamp": "2026-05-15T14:00:54.500000+00:00", "author": "anna_qa", "text": "Рад видеть такие качественные студенческие проекты!", "source": "replay"}
+{"offset_sec": 54.9, "timestamp": "2026-05-15T14:00:54.900000+00:00", "author": "timur_ai", "text": "Огромный лайк за воспроизводимый оффлайн-режим!", "source": "replay"}
+{"offset_sec": 60.2, "timestamp": "2026-05-15T14:01:00.200000+00:00", "author": "moderator", "text": "Переходим к обсуждению деталей реализации.", "source": "replay"}
+{"offset_sec": 61.8, "timestamp": "2026-05-15T14:01:01.800000+00:00", "author": "pavel_m", "text": "Как именно настроено скользящее окно по умолчанию?", "source": "replay"}
+{"offset_sec": 63.4, "timestamp": "2026-05-15T14:01:03.400000+00:00", "author": "olga_ds", "text": "Окно десять секунд, шаг пять секунд.", "source": "replay"}
+{"offset_sec": 65.0, "timestamp": "2026-05-15T14:01:05+00:00", "author": "roman_g", "text": "А какая частота опроса у коннекторов в интерфейсе?", "source": "replay"}
+{"offset_sec": 66.5, "timestamp": "2026-05-15T14:01:06.500000+00:00", "author": "irina_b", "text": "Можно задавать интервал обновления вручную на панели.", "source": "replay"}
+{"offset_sec": 67.8, "timestamp": "2026-05-15T14:01:07.800000+00:00", "author": "noise_user", "text": "!", "source": "replay"}
+{"offset_sec": 68.0, "timestamp": "2026-05-15T14:01:08+00:00", "author": "spam_bot_1", "text": "ПОДПИСЫВАЙТЕСЬ НА КАНАЛ СРОЧНО!!!", "source": "replay"}
+{"offset_sec": 68.3, "timestamp": "2026-05-15T14:01:08.300000+00:00", "author": "spam_bot_2", "text": "Подписывайтесь на канал срочно!!!", "source": "replay"}
+{"offset_sec": 68.6, "timestamp": "2026-05-15T14:01:08.600000+00:00", "author": "spam_bot_3", "text": "подписывайтесь   на канал срочно!!!!", "source": "replay"}
+{"offset_sec": 68.9, "timestamp": "2026-05-15T14:01:08.900000+00:00", "author": "spam_bot_4", "text": "ПОДПИСЫВАЙТЕСЬ НА КАНАЛ СРОЧНО!!!", "source": "replay"}
+{"offset_sec": 69.2, "timestamp": "2026-05-15T14:01:09.200000+00:00", "author": "spam_bot_5", "text": "Подписывайтесь на канал срочно!!!!!", "source": "replay"}
+{"offset_sec": 70.6, "timestamp": "2026-05-15T14:01:10.600000+00:00", "author": "denis_k", "text": "Антифлуд должен отсеять повторяющийся спам.", "source": "replay"}
+{"offset_sec": 72.1, "timestamp": "2026-05-15T14:01:12.100000+00:00", "author": "vlad_sys", "text": "Да, остаётся только порог одинаковых реплик в окне.", "source": "replay"}
+{"offset_sec": 73.7, "timestamp": "2026-05-15T14:01:13.700000+00:00", "author": "anna_qa", "text": "При этом исходный текст в модель идёт без искажений.", "source": "replay"}
+{"offset_sec": 75.3, "timestamp": "2026-05-15T14:01:15.300000+00:00", "author": "timur_ai", "text": "Какой размер корпуса использовался при обучении?", "source": "replay"}
+{"offset_sec": 76.9, "timestamp": "2026-05-15T14:01:16.900000+00:00", "author": "maria_ml", "text": "Около двенадцати тысяч размеченных сообщений.", "source": "replay"}
+{"offset_sec": 78.4, "timestamp": "2026-05-15T14:01:18.400000+00:00", "author": "nikita_r", "text": "Показывают следующий фрагмент видеопотока.", "source": "replay"}
+{"offset_sec": 80.0, "timestamp": "2026-05-15T14:01:20+00:00", "author": "kate_m", "text": "Что происходит со звуком на трансляции?", "source": "replay"}
+{"offset_sec": 81.5, "timestamp": "2026-05-15T14:01:21.500000+00:00", "author": "roman_g", "text": "Кажется, начинается небольшая задержка сигнала.", "source": "replay"}
+{"offset_sec": 83.0, "timestamp": "2026-05-15T14:01:23+00:00", "author": "pavel_m", "text": "Видеопоток периодически проседает по кадрам.", "source": "replay"}
+{"offset_sec": 85.1, "timestamp": "2026-05-15T14:01:25.100000+00:00", "author": "alexei_dev", "text": "Звук пропал, ничего не слышно, ужас", "source": "replay"}
+{"offset_sec": 85.4, "timestamp": "2026-05-15T14:01:25.400000+00:00", "author": "maria_ml", "text": "Всё зависло и тормозит, полный кринж", "source": "replay"}
+{"offset_sec": 85.7, "timestamp": "2026-05-15T14:01:25.700000+00:00", "author": "ivan_k", "text": "Не понравилось, презентация нечитаемая", "source": "replay"}
+{"offset_sec": 86.0, "timestamp": "2026-05-15T14:01:26+00:00", "author": "olga_ds", "text": "Ужасное качество видео, всё размыто и лагает!", "source": "replay"}
+{"offset_sec": 86.3, "timestamp": "2026-05-15T14:01:26.300000+00:00", "author": "dmitry_spb", "text": "Опять отвалился микрофон, ничего не разобрать!", "source": "replay"}
+{"offset_sec": 86.6, "timestamp": "2026-05-15T14:01:26.600000+00:00", "author": "sergey_v", "text": "Картинка замерла, смотреть невозможно, кошмар!", "source": "replay"}
+{"offset_sec": 86.9, "timestamp": "2026-05-15T14:01:26.900000+00:00", "author": "elena_nlp", "text": "Отвратительная связь, всё постоянно прерывается!", "source": "replay"}
+{"offset_sec": 87.2, "timestamp": "2026-05-15T14:01:27.200000+00:00", "author": "artem_p", "text": "Слайды не переключаются, полный провал организации!", "source": "replay"}
+{"offset_sec": 87.5, "timestamp": "2026-05-15T14:01:27.500000+00:00", "author": "nikita_r", "text": "Сплошные тормоза и артефакты, очень плохо!", "source": "replay"}
+{"offset_sec": 87.8, "timestamp": "2026-05-15T14:01:27.800000+00:00", "author": "kate_m", "text": "Ничего не работает, эфир просто упал!", "source": "replay"}
+{"offset_sec": 88.1, "timestamp": "2026-05-15T14:01:28.100000+00:00", "author": "vlad_sys", "text": "Позор какой-то, звук хрипит и рвётся!", "source": "replay"}
+{"offset_sec": 88.4, "timestamp": "2026-05-15T14:01:28.400000+00:00", "author": "anna_qa", "text": "Ужасно раздражает этот шум в микрофоне!", "source": "replay"}
+{"offset_sec": 88.7, "timestamp": "2026-05-15T14:01:28.700000+00:00", "author": "timur_ai", "text": "Всё сломалось, трансляция глючит ужасно!", "source": "replay"}
+{"offset_sec": 89.0, "timestamp": "2026-05-15T14:01:29+00:00", "author": "pavel_m", "text": "Не слышно ни слова, верните нормальный звук!", "source": "replay"}
+{"offset_sec": 89.3, "timestamp": "2026-05-15T14:01:29.300000+00:00", "author": "roman_g", "text": "Полное разочарование, всё висит каждую секунду!", "source": "replay"}
+{"offset_sec": 89.6, "timestamp": "2026-05-15T14:01:29.600000+00:00", "author": "irina_b", "text": "Отвратительно настроен звук, сплошной треск!", "source": "replay"}
+{"offset_sec": 89.9, "timestamp": "2026-05-15T14:01:29.900000+00:00", "author": "denis_k", "text": "Бесит, когда посреди показа всё падает!", "source": "replay"}
+{"offset_sec": 90.2, "timestamp": "2026-05-15T14:01:30.200000+00:00", "author": "oleg_z", "text": "Худшее качество стрима, одни ошибки и лаги!", "source": "replay"}
+{"offset_sec": 90.5, "timestamp": "2026-05-15T14:01:30.500000+00:00", "author": "sveta_n", "text": "Очень плохо видно текст, шрифт мелкий и мутный!", "source": "replay"}
+{"offset_sec": 90.8, "timestamp": "2026-05-15T14:01:30.800000+00:00", "author": "max_pro", "text": "Не работает чат и картинка сыпется, ужас!", "source": "replay"}
+{"offset_sec": 91.1, "timestamp": "2026-05-15T14:01:31.100000+00:00", "author": "yulia_t", "text": "Страшно тормозит видеопоток, невозможно смотреть!", "source": "replay"}
+{"offset_sec": 91.4, "timestamp": "2026-05-15T14:01:31.400000+00:00", "author": "andrey_l", "text": "Опять ошибка подключения, сколько можно уже!", "source": "replay"}
+{"offset_sec": 91.7, "timestamp": "2026-05-15T14:01:31.700000+00:00", "author": "viktor_s", "text": "Какой-то баг, ничего не открывается и всё висит!", "source": "replay"}
+{"offset_sec": 92.0, "timestamp": "2026-05-15T14:01:32+00:00", "author": "marina_k", "text": "Жуткие фризы, звук отстаёт на десять секунд!", "source": "replay"}
+{"offset_sec": 92.3, "timestamp": "2026-05-15T14:01:32.300000+00:00", "author": "egor_d", "text": "Плохо подготовились к стриму, сплошные проблемы!", "source": "replay"}
+{"offset_sec": 92.6, "timestamp": "2026-05-15T14:01:32.600000+00:00", "author": "alexei_dev", "text": "Кадр полностью замер, звук пропадает!", "source": "replay"}
+{"offset_sec": 92.9, "timestamp": "2026-05-15T14:01:32.900000+00:00", "author": "maria_ml", "text": "Кошмар, опять всё вылетело с ошибкой!", "source": "replay"}
+{"offset_sec": 93.2, "timestamp": "2026-05-15T14:01:33.200000+00:00", "author": "ivan_k", "text": "Отвратительно, потеряли самое интересное из-за лагов!", "source": "replay"}
+{"offset_sec": 93.5, "timestamp": "2026-05-15T14:01:33.500000+00:00", "author": "olga_ds", "text": "Невыносимо смотреть с таким битрейтом, всё в квадратах!", "source": "replay"}
+{"offset_sec": 93.8, "timestamp": "2026-05-15T14:01:33.800000+00:00", "author": "dmitry_spb", "text": "Ничего не понятно, докладчик пропадает!", "source": "replay"}
+{"offset_sec": 94.1, "timestamp": "2026-05-15T14:01:34.100000+00:00", "author": "sergey_v", "text": "Снова зависло, просто трата времени!", "source": "replay"}
+{"offset_sec": 94.4, "timestamp": "2026-05-15T14:01:34.400000+00:00", "author": "elena_nlp", "text": "Ужасный звук, уши болят от этого фона!", "source": "replay"}
+{"offset_sec": 94.7, "timestamp": "2026-05-15T14:01:34.700000+00:00", "author": "artem_p", "text": "Стрим не грузится, всё упало окончательно!", "source": "replay"}
+{"offset_sec": 95.0, "timestamp": "2026-05-15T14:01:35+00:00", "author": "nikita_r", "text": "Очень раздражает, когда техника подводит!", "source": "replay"}
+{"offset_sec": 95.3, "timestamp": "2026-05-15T14:01:35.300000+00:00", "author": "kate_m", "text": "Нечитаемые графики и постоянные обрывы!", "source": "replay"}
+{"offset_sec": 95.6, "timestamp": "2026-05-15T14:01:35.600000+00:00", "author": "vlad_sys", "text": "Тяжело слушать с такими помехами, полный провал!", "source": "replay"}
+{"offset_sec": 95.9, "timestamp": "2026-05-15T14:01:35.900000+00:00", "author": "anna_qa", "text": "Всё лагает, трансляция невыносимая!", "source": "replay"}
+{"offset_sec": 96.2, "timestamp": "2026-05-15T14:01:36.200000+00:00", "author": "timur_ai", "text": "Снова задержка и нет звука, кошмар!", "source": "replay"}
+{"offset_sec": 96.5, "timestamp": "2026-05-15T14:01:36.500000+00:00", "author": "pavel_m", "text": "Плохая связь, постоянно крутится загрузка!", "source": "replay"}
+{"offset_sec": 96.8, "timestamp": "2026-05-15T14:01:36.800000+00:00", "author": "roman_g", "text": "Ничего не слышно, зря только время потеряли!", "source": "replay"}
+{"offset_sec": 97.1, "timestamp": "2026-05-15T14:01:37.100000+00:00", "author": "irina_b", "text": "Ужас, половина демонстрации пропала!", "source": "replay"}
+{"offset_sec": 97.4, "timestamp": "2026-05-15T14:01:37.400000+00:00", "author": "denis_k", "text": "Всё тормозит, качество отвратительное!", "source": "replay"}
+{"offset_sec": 97.7, "timestamp": "2026-05-15T14:01:37.700000+00:00", "author": "oleg_z", "text": "Сбой за сбоем, организаторы не проверили канал!", "source": "replay"}
+{"offset_sec": 98.0, "timestamp": "2026-05-15T14:01:38+00:00", "author": "sveta_n", "text": "Кривой звук и мыльная картинка, очень плохо!", "source": "replay"}
+{"offset_sec": 98.5, "timestamp": "2026-05-15T14:01:38.500000+00:00", "author": "max_pro", "text": "Неприятная ситуация со связью получилась!", "source": "replay"}
+{"offset_sec": 99.0, "timestamp": "2026-05-15T14:01:39+00:00", "author": "yulia_t", "text": "Волна негатива пошла вверх на графике!", "source": "replay"}
+{"offset_sec": 105.0, "timestamp": "2026-05-15T14:01:45+00:00", "author": "moderator", "text": "Переключили резервный канал связи, проверяем звук.", "source": "replay"}
+{"offset_sec": 106.3, "timestamp": "2026-05-15T14:01:46.300000+00:00", "author": "alexei_dev", "text": "Сейчас вроде бы выровнялось, слышно снова нормально.", "source": "replay"}
+{"offset_sec": 107.6, "timestamp": "2026-05-15T14:01:47.600000+00:00", "author": "maria_ml", "text": "Да, картинка восстановилась, переходим к вопросам.", "source": "replay"}
+{"offset_sec": 108.9, "timestamp": "2026-05-15T14:01:48.900000+00:00", "author": "ivan_k", "text": "Задавайте вопросы по архитектуре потокового модуля.", "source": "replay"}
+{"offset_sec": 110.2, "timestamp": "2026-05-15T14:01:50.200000+00:00", "author": "olga_ds", "text": "Работает ли адаптер без интернета в оффлайне?", "source": "replay"}
+{"offset_sec": 111.5, "timestamp": "2026-05-15T14:01:51.500000+00:00", "author": "moderator", "text": "Да, Replay Mode полностью автономен и воспроизводит локальный лог.", "source": "replay"}
+{"offset_sec": 112.8, "timestamp": "2026-05-15T14:01:52.800000+00:00", "author": "dmitry_spb", "text": "Спасибо за ответы, очень удобно для конференции.", "source": "replay"}
+{"offset_sec": 114.1, "timestamp": "2026-05-15T14:01:54.100000+00:00", "author": "sergey_v", "text": "А к Twitch и YouTube можно подключиться напрямую?", "source": "replay"}
+{"offset_sec": 115.4, "timestamp": "2026-05-15T14:01:55.400000+00:00", "author": "elena_nlp", "text": "Да, коннекторы поддерживают оба источника.", "source": "replay"}
+{"offset_sec": 116.7, "timestamp": "2026-05-15T14:01:56.700000+00:00", "author": "artem_p", "text": "Будем тестировать на следующем стриме.", "source": "replay"}
+{"offset_sec": 118.0, "timestamp": "2026-05-15T14:01:58+00:00", "author": "nikita_r", "text": "Спасибо докладчикам за интересное выступление!", "source": "replay"}
+{"offset_sec": 118.7, "timestamp": "2026-05-15T14:01:58.700000+00:00", "author": "oleg_z", "text": "Было полезно посмотреть живую детекцию всплесков.", "source": "replay"}
+{"offset_sec": 119.2, "timestamp": "2026-05-15T14:01:59.200000+00:00", "author": "kate_m", "text": "Всем хорошего продолжения конференции!", "source": "replay"}
+{"offset_sec": 120.0, "timestamp": "2026-05-15T14:02:00+00:00", "author": "moderator", "text": "Секция завершена, спасибо за участие.", "source": "replay"}

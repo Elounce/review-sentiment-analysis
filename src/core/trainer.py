@@ -24,6 +24,7 @@ def load_all_data(data_dir: Path = DEFAULT_DATA_DIR) -> pd.DataFrame:
         "reviews.csv",
         "Dataset.csv",
         "extra_sentiment.csv",
+        "stream_corpus.csv",
         "feedback.csv",
     ]
     dfs: List[pd.DataFrame] = []

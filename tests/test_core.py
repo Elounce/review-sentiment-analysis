@@ -5,6 +5,7 @@ import pytest
 from src.core.engine import SentimentEngine
 from src.core.preprocess import clean
 from src.core.schemas import MessageInput
+from src.core.trainer import load_all_data
 
 
 def test_clean_nb_default_negation_and_slang():
@@ -72,3 +73,17 @@ def test_engine_predict_batch_and_feedback(tmp_path):
     assert count == 1
     assert fb_path.is_file()
     assert engine.get_info().feedback_count == 1
+
+
+def test_load_all_data_includes_optional_stream_corpus(tmp_path):
+    (tmp_path / "reviews.csv").write_text(
+        "text,label\nОтличный товар рекомендую,positive\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "stream_corpus.csv").write_text(
+        "text,label\nТрансляция супер спасибо спикеру,positive\n",
+        encoding="utf-8",
+    )
+    df = load_all_data(data_dir=tmp_path)
+    assert len(df) == 2
+    assert "Трансляция супер спасибо спикеру" in set(df["text"])

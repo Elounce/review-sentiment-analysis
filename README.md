@@ -63,7 +63,8 @@ project/
 │   ├── 01_sentiment_methods.md # Обзор методов анализа тональности
 │   ├── 02_naive_bayes_and_nlp.md # Разбор пайплайна и ComplementNB
 │   ├── 03_architecture_and_streaming.md # Архитектура «Ядро + Адаптеры» и стриминг
-│   └── 04_datasets.md          # Источники датасетов и правила подготовки данных
+│   ├── 04_datasets.md          # Источники датасетов и правила подготовки данных
+│   └── 05_handoff.md           # Сводка контекста для продолжения работы на другом ПК
 ├── models/
 │   ├── nb_model.pkl            # Обученные веса Complement Naive Bayes
 │   ├── vectorizer.pkl          # Обученный TF-IDF векторизатор

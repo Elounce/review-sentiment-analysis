@@ -84,6 +84,10 @@
 
 ## 5. Развертывание на новом компьютере
 
+Для быстрого запуска на Windows достаточно клонировать репозиторий и запустить `start.bat` (предложит выбор между `uv` и `pip` при наличии `uv`, скачает `requirements.txt`, `requirements-dev.txt` и `pytchat` и откроет Streamlit; флаг `--reinstall` переустановит зависимости).
+
+Ручной способ:
+
 ```powershell
 # 1. Клонировать репозиторий
 git clone https://github.com/Elounce/review-sentiment-analysis.git

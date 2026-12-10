@@ -329,15 +329,26 @@ def test_streamlit_app_apptest_smoke(monkeypatch):
     at.run()
 
     assert not at.exception
-    assert len(at.tabs) == 3
+    # По умолчанию активен пользовательский режим (2 вкладки, без кнопок переобучения)
+    assert len(at.tabs) == 2
+    assert not [b for b in at.button if b.key == "sidebar_retrain_btn"]
 
-    # Run Replay log end-to-end inside Streamlit and verify no widget/state exceptions
+    # Run Replay log end-to-end inside User mode and verify no widget/state exceptions
     run_all_buttons = [b for b in at.button if b.key == "stream_btn_run_all"]
     assert len(run_all_buttons) == 1
     run_all_buttons[0].click().run()
     assert not at.exception
 
-    # Switch source mode to Twitch (exercises stream_autosave_log update before widget creation)
+    # Switch to Dev mode via sidebar toggle and verify all 3 tabs and dev controls render
+    dev_toggles = [t for t in at.toggle if t.key == "ui_dev_mode_toggle"]
+    assert len(dev_toggles) == 1
+    dev_toggles[0].set_value(True).run()
+    assert not at.exception
+    assert len(at.tabs) == 3
+    assert [b for b in at.button if b.key == "sidebar_retrain_btn"]
+    assert [b for b in at.button if b.key == "stream_retrain_btn"]
+
+    # Switch source mode to Twitch inside Dev mode (exercises stream_autosave_log update)
     source_radios = [r for r in at.radio if r.key == "stream_source_mode"]
     assert len(source_radios) == 1
     source_radios[0].set_value("twitch").run()

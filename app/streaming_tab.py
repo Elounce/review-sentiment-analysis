@@ -206,7 +206,7 @@ def _build_connector(
     raise ValueError(f"Неизвестный режим источника: {mode}")
 
 
-def _render_metric_cards(snapshot: StreamSnapshot) -> None:
+def _render_metric_cards(snapshot: StreamSnapshot, dev_mode: bool = False) -> None:
     """Отображает карточки ключевых метрик потока."""
     summary = snapshot.summary
     m1, m2, m3, m4 = st.columns(4)
@@ -238,20 +238,22 @@ def _render_metric_cards(snapshot: StreamSnapshot) -> None:
     neu = summary.counts.get("neutral", 0)
     neg = summary.counts.get("negative", 0)
     extra_notes: List[str] = []
-    if summary.non_russian_count > 0:
-        extra_notes.append(f"без рус. текста: {summary.non_russian_count}")
-    if summary.low_confidence_count > 0:
-        extra_notes.append(f"низкая уверенность → нейтрал: {summary.low_confidence_count}")
-    if summary.filtered_count > 0 and summary.filtered_reasons:
-        formatted_reasons = ", ".join(
-            f"{k}: {v}" for k, v in sorted(summary.filtered_reasons.items())
-        )
-        extra_notes.append(f"отфильтровано флуд-фильтром ({formatted_reasons})")
+    if dev_mode:
+        if summary.non_russian_count > 0:
+            extra_notes.append(f"без рус. текста: {summary.non_russian_count}")
+        if summary.low_confidence_count > 0:
+            extra_notes.append(f"низкая уверенность → нейтрал: {summary.low_confidence_count}")
+        if summary.filtered_count > 0 and summary.filtered_reasons:
+            formatted_reasons = ", ".join(
+                f"{k}: {v}" for k, v in sorted(summary.filtered_reasons.items())
+            )
+            extra_notes.append(f"отфильтровано флуд-фильтром ({formatted_reasons})")
+        extra_notes.insert(0, f"Задержка шага: {snapshot.total_latency_ms:.2f} мс")
 
     notes_suffix = f" | {' · '.join(extra_notes)}" if extra_notes else ""
     st.caption(
         f"Распределение принятых: 🟢 Позитив: {pos} | 🟡 Нейтрал: {neu} | 🔴 Негатив: {neg}"
-        f" | Задержка шага: {snapshot.total_latency_ms:.2f} мс{notes_suffix}"
+        f"{notes_suffix}"
     )
 
 
@@ -360,7 +362,7 @@ def _render_stream_charts(timeline: List[TimelinePoint], spikes: List[SpikeEvent
         fig.autofmt_xdate(rotation=25)
         fig.tight_layout()
 
-        st.pyplot(fig)
+        st.pyplot(fig, alt="График динамики индекса тональности и скорости сообщений во времени с отметками всплесков")
     finally:
         plt.close(fig)
 
@@ -386,7 +388,7 @@ def _render_spikes_section(spikes: List[SpikeEvent]) -> None:
         }
         for sp in spikes
     ]
-    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True, alt="Таблица зафиксированных всплесков активности и тональности")
 
 
 def _render_message_feed(
@@ -458,13 +460,14 @@ def _render_log_and_retrain_section(
     pipeline: StreamPipeline,
     recent_messages: List[ScoredStreamMessage],
     train_settings: Optional[Dict[str, Any]] = None,
+    dev_mode: bool = False,
 ) -> None:
-    """Отображает экспорт полного сырого лога чата, разметку ошибок и дообучение модели."""
-    st.subheader("💾 Лог трансляции, разметка и дообучение")
+    """Отображает экспорт полного сырого лога чата и (в Dev-режиме) разметку ошибок и дообучение."""
+    st.subheader("💾 Экспорт лога и результатов" if not dev_mode else "💾 Лог трансляции, разметка и дообучение")
 
     recorded = pipeline.get_recorded_messages()
     if recorded:
-        if pipeline.log_path is not None:
+        if dev_mode and pipeline.log_path is not None:
             st.caption(
                 f"Записано целых сообщений: **{len(recorded)}** · "
                 f"автосохранение в `{pipeline.log_path}`"
@@ -477,23 +480,28 @@ def _render_log_and_retrain_section(
 
         dl1, dl2 = st.columns(2)
         dl1.download_button(
-            label="📥 Скачать сырой лог чата (.jsonl)",
+            label="Скачать сырой лог чата (.jsonl)",
+            icon=":material/download:",
             data=pipeline.export_raw_jsonl().encode("utf-8"),
             file_name="stream_chat_log.jsonl",
             mime="application/x-ndjson",
-            use_container_width=True,
+            width="stretch",
             key="stream_dl_jsonl",
         )
         dl2.download_button(
-            label="📊 Скачать результаты анализа (.csv)",
+            label="Скачать результаты анализа (.csv)",
+            icon=":material/table_view:",
             data=pipeline.export_scored_csv(),
             file_name="stream_sentiment_results.csv",
             mime="text/csv",
-            use_container_width=True,
+            width="stretch",
             key="stream_dl_csv",
         )
     else:
         st.caption("После запуска потока здесь появятся кнопки скачивания полного лога (.jsonl и .csv).")
+
+    if not dev_mode:
+        return
 
     with st.expander("🎓 Исправление ошибок и дообучение на логах трансляции"):
         if recent_messages:
@@ -518,7 +526,7 @@ def _render_log_and_retrain_section(
                 format_func=lambda lbl: SENTIMENT_LABELS.get(lbl, lbl),
                 key="stream_fb_correct_label",
             )
-            if fb_col2.button("💾 Сохранить исправление", use_container_width=True, key="stream_fb_save_btn"):
+            if fb_col2.button("💾 Сохранить исправление", width="stretch", key="stream_fb_save_btn"):
                 total_fb = engine.save_feedback(chosen_msg.text, correct_label, chosen_msg.label)
                 st.success(f"Сохранено! Всего исправлений в feedback.csv: {total_fb}.")
 
@@ -528,7 +536,7 @@ def _render_log_and_retrain_section(
             type=["csv"],
             key="stream_retrain_csv_uploader",
         )
-        if st.button("🔄 Дообучить модель сейчас", use_container_width=True, key="stream_retrain_btn"):
+        if st.button("🔄 Дообучить модель сейчас", width="stretch", key="stream_retrain_btn"):
             added_rows = 0
             if uploaded_labeled is not None:
                 try:
@@ -577,16 +585,51 @@ def _render_log_and_retrain_section(
 def render_streaming_tab(
     engine: SentimentEngine,
     train_settings: Optional[Dict[str, Any]] = None,
+    dev_mode: bool = False,
 ) -> None:
     """Рендерит вкладку потокового анализа сообщений в одном процессе с SentimentEngine."""
-    st.subheader("📡 Потоковая аналитика и детекция всплесков (in-process)")
-    st.caption(
-        "Анализ эмоциональной окраски и скорости чата в реальном времени напрямую через "
-        "SentimentEngine + StreamPipeline (без отдельного сервера uvicorn)."
-    )
+    if dev_mode:
+        st.subheader("📡 Потоковая аналитика и детекция всплесков (in-process)")
+        st.caption(
+            "Анализ эмоциональной окраски и скорости чата в реальном времени напрямую через "
+            "SentimentEngine + StreamPipeline (без отдельного сервера uvicorn)."
+        )
+    else:
+        st.subheader("📡 Мониторинг чата трансляции в реальном времени")
+        st.caption(
+            "Отслеживание настроения зрителей, скорости сообщений и всплесков активности в эфире или в демо-записи."
+        )
 
-    # Параметры агрегации, фильтрации и обновления
-    p_col1, p_col2, p_col3, p_col4 = st.columns([1.2, 1.0, 1.0, 1.15])
+    # Значения по умолчанию для пользовательского режима (скрытые инженерные параметры)
+    window_seconds = 10.0
+    step_seconds = 5.0
+    refresh_interval_sec = 0.8
+    max_identical_global = 3
+    speed = 3.0
+    step_count = 12
+    ignore_latin_tokens = True
+    min_confidence = 0.42
+    non_russian_policy: NonRussianPolicy = "neutral"
+    feed_filter = "all"
+    recent_limit = 100
+    poll_max_messages = 100
+    rate_z_threshold = 2.0
+    rate_ratio_threshold = 1.8
+    sentiment_delta_threshold = 0.25
+    min_messages_in_window = 5
+    cooldown_seconds = 10.0
+    min_text_length = 2
+    dedup_window_sec = 5.0
+    max_messages_per_author_window = 5
+    collapse_repeats = True
+    replay_loop = False
+    replay_anchor_to_now = False
+
+    if dev_mode:
+        p_col1, p_col2, p_col3, p_col4 = st.columns([1.2, 1.0, 1.0, 1.15])
+    else:
+        p_col1, p_col4, p_col_user_opts = st.columns([1.2, 1.4, 1.0])
+
     with p_col1:
         selected_mode = st.radio(
             "Источник потока:",
@@ -606,75 +649,102 @@ def render_streaming_tab(
         st.session_state["stream_error"] = None
         st.session_state["stream_status_msg"] = f"Выбран источник: {SOURCE_LABELS[selected_mode]}"
         st.session_state["stream_autosave_log"] = selected_mode in {SOURCE_TWITCH, SOURCE_YOUTUBE}
-    with p_col2:
-        window_seconds = st.number_input(
-            "Скользящее окно (сек):",
-            min_value=2.0,
-            max_value=300.0,
-            value=10.0,
-            step=1.0,
-            key="stream_window_sec",
-        )
-        step_seconds = st.number_input(
-            "Шаг временного ряда (сек):",
-            min_value=1.0,
-            max_value=60.0,
-            value=5.0,
-            step=1.0,
-            key="stream_step_sec",
-        )
-    with p_col3:
-        refresh_interval_sec = st.slider(
-            "Интервал обновления (сек):",
-            min_value=0.3,
-            max_value=5.0,
-            value=0.8,
-            step=0.1,
-            key="stream_refresh_sec",
-        )
-        apply_flood_filter = st.toggle(
-            "Фильтр флуда и спама",
-            value=True,
-            key="stream_flood_toggle",
-        )
-        max_identical_global = int(
-            st.number_input(
-                "Макс. повторов за 5с:",
-                min_value=1,
-                max_value=500,
-                value=3,
-                step=1,
-                disabled=not apply_flood_filter,
-                help="Увеличьте до 20–50 на живом Twitch-чате, чтобы не резать массовые реакции.",
-                key="stream_max_identical",
+
+    if dev_mode:
+        with p_col2:
+            window_seconds = st.number_input(
+                "Скользящее окно (сек):",
+                min_value=2.0,
+                max_value=300.0,
+                value=10.0,
+                step=1.0,
+                key="stream_window_sec",
             )
-        )
+            step_seconds = st.number_input(
+                "Шаг временного ряда (сек):",
+                min_value=1.0,
+                max_value=60.0,
+                value=5.0,
+                step=1.0,
+                key="stream_step_sec",
+            )
+        with p_col3:
+            refresh_interval_sec = st.slider(
+                "Интервал обновления (сек):",
+                min_value=0.3,
+                max_value=5.0,
+                value=0.8,
+                step=0.1,
+                key="stream_refresh_sec",
+            )
+            apply_flood_filter = st.toggle(
+                "Фильтр флуда и спама",
+                value=True,
+                key="stream_flood_toggle",
+            )
+            max_identical_global = int(
+                st.number_input(
+                    "Макс. повторов за 5с:",
+                    min_value=1,
+                    max_value=500,
+                    value=3,
+                    step=1,
+                    disabled=not apply_flood_filter,
+                    help="Увеличьте до 20–50 на живом Twitch-чате, чтобы не резать массовые реакции.",
+                    key="stream_max_identical",
+                )
+            )
+    else:
+        with p_col_user_opts:
+            apply_flood_filter = st.toggle(
+                "Фильтр флуда и спама",
+                value=True,
+                key="stream_flood_toggle",
+            )
+            feed_filter = st.selectbox(
+                "Фильтр ленты:",
+                options=["all", "positive", "neutral", "negative"],
+                format_func=lambda v: {
+                    "all": "Все сообщения",
+                    "positive": "Только позитив",
+                    "neutral": "Только нейтрал",
+                    "negative": "Только негатив",
+                }[v],
+                key="stream_user_feed_filter",
+            )
+            if "stream_autosave_log" not in st.session_state:
+                st.session_state["stream_autosave_log"] = False
+            autosave_log = st.toggle(
+                "Сохранять лог чата",
+                key="stream_autosave_log",
+                help="Автоматически сохраняет историю входящих сообщений без изменений для скачивания и Replay Mode.",
+            )
+
     with p_col4:
-        speed = 2.0
-        step_count = 12
         twitch_channel = ""
         youtube_target = ""
         replay_log_path = ReplayConnector.DEFAULT_DEMO_LOG_PATH
 
         if selected_mode == SOURCE_REPLAY:
-            speed = st.slider(
-                "Скорость Replay:",
-                min_value=0.5,
-                max_value=20.0,
-                value=3.0,
-                step=0.5,
-                key="stream_speed_input",
-            )
-            step_count = int(
-                st.number_input(
-                    "Сообщений за шаг (Step):",
-                    min_value=1,
-                    max_value=100,
-                    value=12,
-                    step=1,
-                    key="stream_step_count_input",
+            if dev_mode:
+                speed = st.slider(
+                    "Скорость Replay:",
+                    min_value=0.5,
+                    max_value=20.0,
+                    value=3.0,
+                    step=0.5,
+                    key="stream_speed_input",
                 )
-            )
+                step_count = int(
+                    st.number_input(
+                        "Сообщений за шаг (Step):",
+                        min_value=1,
+                        max_value=100,
+                        value=12,
+                        step=1,
+                        key="stream_step_count_input",
+                    )
+                )
             saved_logs = _list_saved_replay_logs()
             replay_choices: List[Path] = [ReplayConnector.DEFAULT_DEMO_LOG_PATH] + saved_logs
             if len(replay_choices) > 1:
@@ -719,182 +789,183 @@ def render_streaming_tab(
             )
             st.caption("Требует опционального пакета `pytchat` (`pip install pytchat`).")
 
-    # Настройки точности оценки и записи лога
-    s_col1, s_col2, s_col3 = st.columns([1.2, 1.0, 1.0])
-    with s_col1:
-        ignore_latin_tokens = st.toggle(
-            "Игнорировать англ. слова/эмоуты при оценке",
-            value=True,
-            help="Удаляет латиницу (KEKW, PogChamp и т.п.) только из копии для ML-ядра; целое сообщение сохраняется без изменений.",
-            key="stream_ignore_latin_toggle",
-        )
-    with s_col2:
-        min_confidence = st.slider(
-            "Порог уверенности (ниже → Нейтрал):",
-            min_value=0.30,
-            max_value=0.80,
-            value=0.42,
-            step=0.02,
-            key="stream_min_confidence_slider",
-        )
-    with s_col3:
-        if "stream_autosave_log" not in st.session_state:
-            st.session_state["stream_autosave_log"] = False
-        autosave_log = st.toggle(
-            "Записывать лог на диск (data/logs/)",
-            key="stream_autosave_log",
-            help="Построчно сохраняет все входящие сообщения без изменений в JSONL для Replay Mode и дообучения.",
-        )
-
-    # Расширенные настройки анализа, детектора всплесков, фильтра флуда и Replay
-    with st.expander("⚙️ Расширенные настройки потока (всплески, флуд, лента, Replay)"):
-        adv_c1, adv_c2, adv_c3, adv_c4 = st.columns(4)
-        with adv_c1:
-            st.markdown("**Оценка и лента**")
-            non_russian_policy: NonRussianPolicy = st.radio(
-                "Нерусские сообщения в индексе:",
-                options=["neutral", "exclude_from_sentiment"],
-                format_func=lambda v: (
-                    "Как нейтральные (0.0)"
-                    if v == "neutral"
-                    else "Не учитывать в индексе тональности"
-                ),
-                key="stream_non_russian_policy",
-            )
-            feed_filter = st.selectbox(
-                "Показывать в ленте:",
-                options=["all", "russian_only", "positive", "neutral", "negative"],
-                format_func=lambda v: {
-                    "all": "Все сообщения",
-                    "russian_only": "Только с русским текстом",
-                    "positive": "🟢 Только позитив",
-                    "neutral": "🟡 Только нейтрал",
-                    "negative": "🔴 Только негатив",
-                }[v],
-                key="stream_feed_filter",
-            )
-            recent_limit = int(
-                st.selectbox(
-                    "Лимит ленты сообщений:",
-                    options=[25, 50, 100, 200],
-                    index=2,
-                    key="stream_recent_limit",
-                )
-            )
-            poll_max_messages = int(
-                st.number_input(
-                    "Сообщений за авто-тик:",
-                    min_value=20,
-                    max_value=300,
-                    value=100,
-                    step=20,
-                    key="stream_poll_max_messages",
-                )
-            )
-
-        with adv_c2:
-            st.markdown("**Детектор всплесков**")
-            rate_z_threshold = float(
-                st.slider(
-                    "Порог Z-score скорости:",
-                    min_value=1.0,
-                    max_value=5.0,
-                    value=2.0,
-                    step=0.2,
-                    key="stream_spike_z",
-                )
-            )
-            rate_ratio_threshold = float(
-                st.slider(
-                    "Кратность скачка скорости:",
-                    min_value=1.2,
-                    max_value=5.0,
-                    value=1.8,
-                    step=0.1,
-                    key="stream_spike_ratio",
-                )
-            )
-            sentiment_delta_threshold = float(
-                st.slider(
-                    "Порог сдвига тональности:",
-                    min_value=0.10,
-                    max_value=0.80,
-                    value=0.25,
-                    step=0.05,
-                    key="stream_spike_sent_delta",
-                )
-            )
-            min_messages_in_window = int(
-                st.number_input(
-                    "Мин. сообщений в окне:",
-                    min_value=1,
-                    max_value=30,
-                    value=5,
-                    step=1,
-                    key="stream_spike_min_msgs",
-                )
-            )
-            cooldown_seconds = float(
-                st.number_input(
-                    "Пауза между всплесками (сек):",
-                    min_value=0.0,
-                    max_value=120.0,
-                    value=10.0,
-                    step=2.0,
-                    key="stream_spike_cooldown",
-                )
-            )
-
-        with adv_c3:
-            st.markdown("**Фильтр флуда**")
-            min_text_length = int(
-                st.number_input(
-                    "Мин. длина сообщения:",
-                    min_value=1,
-                    max_value=10,
-                    value=2,
-                    step=1,
-                    key="stream_flood_min_len",
-                )
-            )
-            dedup_window_sec = float(
-                st.number_input(
-                    "Окно дедупликации (сек):",
-                    min_value=1.0,
-                    max_value=30.0,
-                    value=5.0,
-                    step=1.0,
-                    key="stream_flood_window",
-                )
-            )
-            max_messages_per_author_window = int(
-                st.number_input(
-                    "Макс. от 1 автора за окно:",
-                    min_value=1,
-                    max_value=50,
-                    value=5,
-                    step=1,
-                    key="stream_flood_max_author",
-                )
-            )
-            collapse_repeats = st.toggle(
-                "Схлопывать повторы при поиске дублей",
+    if dev_mode:
+        # Настройки точности оценки и записи лога (Dev)
+        s_col1, s_col2, s_col3 = st.columns([1.2, 1.0, 1.0])
+        with s_col1:
+            ignore_latin_tokens = st.toggle(
+                "Игнорировать англ. слова/эмоуты при оценке",
                 value=True,
-                key="stream_flood_collapse",
+                help="Удаляет латиницу (KEKW, PogChamp и т.п.) только из копии для ML-ядра; целое сообщение сохраняется без изменений.",
+                key="stream_ignore_latin_toggle",
+            )
+        with s_col2:
+            min_confidence = st.slider(
+                "Порог уверенности (ниже → Нейтрал):",
+                min_value=0.30,
+                max_value=0.80,
+                value=0.42,
+                step=0.02,
+                key="stream_min_confidence_slider",
+            )
+        with s_col3:
+            if "stream_autosave_log" not in st.session_state:
+                st.session_state["stream_autosave_log"] = False
+            autosave_log = st.toggle(
+                "Записывать лог на диск (data/logs/)",
+                key="stream_autosave_log",
+                help="Построчно сохраняет все входящие сообщения без изменений в JSONL для Replay Mode и дообучения.",
             )
 
-        with adv_c4:
-            st.markdown("**Replay Mode**")
-            replay_loop = st.toggle(
-                "Зациклить воспроизведение (loop)",
-                value=False,
-                key="stream_replay_loop",
-            )
-            replay_anchor_to_now = st.toggle(
-                "Привязать время к текущему",
-                value=False,
-                key="stream_replay_anchor",
-            )
+        # Расширенные настройки анализа, детектора всплесков, фильтра флуда и Replay
+        with st.expander("⚙️ Расширенные настройки потока (всплески, флуд, лента, Replay)"):
+            adv_c1, adv_c2, adv_c3, adv_c4 = st.columns(4)
+            with adv_c1:
+                st.markdown("**Оценка и лента**")
+                non_russian_policy = st.radio(
+                    "Нерусские сообщения в индексе:",
+                    options=["neutral", "exclude_from_sentiment"],
+                    format_func=lambda v: (
+                        "Как нейтральные (0.0)"
+                        if v == "neutral"
+                        else "Не учитывать в индексе тональности"
+                    ),
+                    key="stream_non_russian_policy",
+                )
+                feed_filter = st.selectbox(
+                    "Показывать в ленте:",
+                    options=["all", "russian_only", "positive", "neutral", "negative"],
+                    format_func=lambda v: {
+                        "all": "Все сообщения",
+                        "russian_only": "Только с русским текстом",
+                        "positive": "🟢 Только позитив",
+                        "neutral": "🟡 Только нейтрал",
+                        "negative": "🔴 Только негатив",
+                    }[v],
+                    key="stream_feed_filter",
+                )
+                recent_limit = int(
+                    st.selectbox(
+                        "Лимит ленты сообщений:",
+                        options=[25, 50, 100, 200],
+                        index=2,
+                        key="stream_recent_limit",
+                    )
+                )
+                poll_max_messages = int(
+                    st.number_input(
+                        "Сообщений за авто-тик:",
+                        min_value=20,
+                        max_value=300,
+                        value=100,
+                        step=20,
+                        key="stream_poll_max_messages",
+                    )
+                )
+
+            with adv_c2:
+                st.markdown("**Детектор всплесков**")
+                rate_z_threshold = float(
+                    st.slider(
+                        "Порог Z-score скорости:",
+                        min_value=1.0,
+                        max_value=5.0,
+                        value=2.0,
+                        step=0.2,
+                        key="stream_spike_z",
+                    )
+                )
+                rate_ratio_threshold = float(
+                    st.slider(
+                        "Кратность скачка скорости:",
+                        min_value=1.2,
+                        max_value=5.0,
+                        value=1.8,
+                        step=0.1,
+                        key="stream_spike_ratio",
+                    )
+                )
+                sentiment_delta_threshold = float(
+                    st.slider(
+                        "Порог сдвига тональности:",
+                        min_value=0.10,
+                        max_value=0.80,
+                        value=0.25,
+                        step=0.05,
+                        key="stream_spike_sent_delta",
+                    )
+                )
+                min_messages_in_window = int(
+                    st.number_input(
+                        "Мин. сообщений в окне:",
+                        min_value=1,
+                        max_value=30,
+                        value=5,
+                        step=1,
+                        key="stream_spike_min_msgs",
+                    )
+                )
+                cooldown_seconds = float(
+                    st.number_input(
+                        "Пауза между всплесками (сек):",
+                        min_value=0.0,
+                        max_value=120.0,
+                        value=10.0,
+                        step=2.0,
+                        key="stream_spike_cooldown",
+                    )
+                )
+
+            with adv_c3:
+                st.markdown("**Фильтр флуда**")
+                min_text_length = int(
+                    st.number_input(
+                        "Мин. длина сообщения:",
+                        min_value=1,
+                        max_value=10,
+                        value=2,
+                        step=1,
+                        key="stream_flood_min_len",
+                    )
+                )
+                dedup_window_sec = float(
+                    st.number_input(
+                        "Окно дедупликации (сек):",
+                        min_value=1.0,
+                        max_value=30.0,
+                        value=5.0,
+                        step=1.0,
+                        key="stream_flood_window",
+                    )
+                )
+                max_messages_per_author_window = int(
+                    st.number_input(
+                        "Макс. от 1 автора за окно:",
+                        min_value=1,
+                        max_value=50,
+                        value=5,
+                        step=1,
+                        key="stream_flood_max_author",
+                    )
+                )
+                collapse_repeats = st.toggle(
+                    "Схлопывать повторы при поиске дублей",
+                    value=True,
+                    key="stream_flood_collapse",
+                )
+
+            with adv_c4:
+                st.markdown("**Replay Mode**")
+                replay_loop = st.toggle(
+                    "Зациклить воспроизведение (loop)",
+                    value=False,
+                    key="stream_replay_loop",
+                )
+                replay_anchor_to_now = st.toggle(
+                    "Привязать время к текущему",
+                    value=False,
+                    key="stream_replay_anchor",
+                )
 
     flood_config = FloodFilterConfig(
         enabled=bool(apply_flood_filter),
@@ -933,18 +1004,18 @@ def render_streaming_tab(
     # Панель кнопок управления
     if selected_mode == SOURCE_REPLAY:
         b1, b2, b3, b4, b5 = st.columns(5)
-        btn_start = b1.button("▶️ Старт", type="primary", use_container_width=True, key="stream_btn_start")
-        btn_pause = b2.button("⏸️ Пауза", use_container_width=True, key="stream_btn_pause")
-        btn_step = b3.button("⏭️ Шаг", use_container_width=True, key="stream_btn_step")
-        btn_run_all = b4.button("⏩ Прогнать весь лог", use_container_width=True, key="stream_btn_run_all")
-        btn_reset = b5.button("🔄 Сброс", use_container_width=True, key="stream_btn_reset")
+        btn_start = b1.button("▶️ Старт", type="primary", width="stretch", key="stream_btn_start")
+        btn_pause = b2.button("⏸️ Пауза", width="stretch", key="stream_btn_pause")
+        btn_step = b3.button("⏭️ Шаг", width="stretch", key="stream_btn_step")
+        btn_run_all = b4.button("⏩ Прогнать весь лог", width="stretch", key="stream_btn_run_all")
+        btn_reset = b5.button("🔄 Сброс", width="stretch", key="stream_btn_reset")
     else:
         b1, b2, b3, b4 = st.columns(4)
-        btn_start = b1.button("▶️ Старт", type="primary", use_container_width=True, key="stream_btn_start")
-        btn_pause = b2.button("⏸️ Пауза", use_container_width=True, key="stream_btn_pause")
-        btn_step = b3.button("⏭️ Шаг", use_container_width=True, key="stream_btn_step")
+        btn_start = b1.button("▶️ Старт", type="primary", width="stretch", key="stream_btn_start")
+        btn_pause = b2.button("⏸️ Пауза", width="stretch", key="stream_btn_pause")
+        btn_step = b3.button("⏭️ Шаг", width="stretch", key="stream_btn_step")
         btn_run_all = False
-        btn_reset = b4.button("🔄 Сброс", use_container_width=True, key="stream_btn_reset")
+        btn_reset = b4.button("🔄 Сброс", width="stretch", key="stream_btn_reset")
 
     target_log_path = _new_session_log_path(selected_mode) if autosave_log else None
 
@@ -1141,7 +1212,7 @@ def render_streaming_tab(
         )
     else:
         st.markdown("---")
-        _render_metric_cards(snapshot)
+        _render_metric_cards(snapshot, dev_mode=dev_mode)
         st.markdown("---")
         _render_stream_charts(snapshot.timeline, snapshot.spikes)
         st.markdown("---")
@@ -1159,6 +1230,7 @@ def render_streaming_tab(
         pipeline=pipeline,
         recent_messages=snapshot.recent_messages if snapshot is not None else [],
         train_settings=train_settings,
+        dev_mode=dev_mode,
     )
 
     if st.session_state.get("stream_running"):

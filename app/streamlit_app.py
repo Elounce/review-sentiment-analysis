@@ -119,162 +119,214 @@ model_info = engine.get_info()
 # БОКОВАЯ ПАНЕЛЬ (SIDEBAR)
 # ==========================================
 with st.sidebar:
-    st.header("⚙️ Панель управления")
+    st.header("Панель управления")
+    is_dev_mode = st.toggle(
+        "Режим разработчика (Dev)",
+        value=False,
+        key="ui_dev_mode_toggle",
+        help="Открывает настройки ML-ядра, тонкие параметры потока, разметку ошибок, дообучение и научный бенчмарк.",
+    )
+    st.caption(
+        "Активен: **Режим разработчика (Dev)**"
+        if is_dev_mode
+        else "Активен: **Пользовательский режим**"
+    )
 
     meta_dict = model_info.metadata or {}
     vec_params = meta_dict.get("vectorizer_params") if isinstance(meta_dict.get("vectorizer_params"), dict) else {}
-    features_desc = (
-        "TF-IDF Word (1–2) + Char-wb (3–5)"
-        if vec_params.get("use_char_ngrams")
-        else f"TF-IDF (1–{vec_params.get('ngram_range', [1, 2])[-1]} граммы, sublinear TF)"
-    )
-
-    st.markdown("### Характеристики ядра")
-    st.markdown(
-        f"- **Алгоритм:** {model_info.algorithm or 'MultinomialNB'}\n"
-        f"- **Профиль очистки:** `{model_info.preprocessing_profile or 'nb_default'}`\n"
-        f"- **Признаки:** {features_desc}\n"
-        "- **Предобработка:** Лемматизация (`pymorphy3`), словарь сленга, склейка отрицаний\n"
-    )
-
-    if model_info.model_loaded:
-        m_col1, m_col2 = st.columns(2)
-        f1_text = (
-            f"{model_info.cv_f1_macro_mean:.1%}"
-            if model_info.cv_f1_macro_mean is not None
-            else "—"
-        )
-        m_col1.metric("CV F1-macro", f1_text)
-        m_col2.metric("Словарь", model_info.vocab_size)
-        if model_info.dataset_size is not None:
-            st.caption(f"Обучающая выборка: {model_info.dataset_size} записей")
-
-    st.metric("Исправлений в Feedback", model_info.feedback_count)
+    train_settings = None
 
     st.markdown("---")
-    st.subheader("🔄 Настройки и дообучение")
+    if not is_dev_mode:
+        st.subheader("Состояние системы")
+        if model_info.model_loaded:
+            st.success("Классификатор готов к работе.")
+        else:
+            st.error("Модель не загружена.")
 
-    algo_keys = list(ALGORITHM_LABELS.keys())
-    current_algo_key = meta_dict.get("algorithm_key")
-    default_algo_idx = algo_keys.index(current_algo_key) if current_algo_key in algo_keys else 0
-    selected_algorithm = st.selectbox(
-        "Алгоритм классификации:",
-        options=algo_keys,
-        index=default_algo_idx,
-        format_func=lambda k: ALGORITHM_LABELS[k],
-        key="train_algorithm_select",
-    )
-    use_char_ngrams = st.toggle(
-        "Символьные n-граммы (Word + Char-wb 3–5)",
-        value=bool(meta_dict.get("use_char_ngrams", True)),
-        help="Повышает устойчивость к опечаткам, сленгу и редким формам слов.",
-        key="train_char_ngrams_toggle",
-    )
-    calibrate_probs = st.toggle(
-        "Калибровка вероятностей (CalibratedCV)",
-        value=bool(meta_dict.get("calibrated", True)),
-        help="Выравнивает оценки уверенности для Байесовских моделей и LinearSVC.",
-        key="train_calibrate_toggle",
-    )
-
-    with st.expander("Тонкие параметры обучения"):
-        profile_options = ["nb_default", "minimal"]
-        current_prof = model_info.preprocessing_profile or "nb_default"
-        train_profile = st.selectbox(
-            "Профиль предобработки:",
-            options=profile_options,
-            index=profile_options.index(current_prof) if current_prof in profile_options else 0,
-            key="train_profile_select",
+        st.markdown(
+            "**Доступные разделы:**\n"
+            "- **Анализ сообщений** — разметка файлов CSV/TXT или текста вручную.\n"
+            "- **Потоковый анализ** — мониторинг чатов трансляций (Replay, Twitch, YouTube) и экспорт логов."
         )
-        train_alpha = st.slider(
-            "Сглаживание alpha (для NB):",
-            min_value=0.05,
-            max_value=2.0,
-            value=float(meta_dict.get("alpha", 0.1)),
-            step=0.05,
-            key="train_alpha_slider",
-        )
-        train_c_value = st.slider(
-            "Регуляризация C (для LogReg/SVC):",
-            min_value=0.1,
-            max_value=5.0,
-            value=float(meta_dict.get("c_value", 1.5)),
-            step=0.1,
-            key="train_c_slider",
-        )
-        train_max_features = st.select_slider(
-            "Размер словесного словаря:",
-            options=[10000, 15000, 25000, 35000, 50000],
-            value=(
-                int(vec_params.get("max_features", 25000))
-                if int(vec_params.get("max_features", 25000)) in {10000, 15000, 25000, 35000, 50000}
-                else 25000
-            ),
-            key="train_max_features_slider",
-        )
-        train_ngram_max = st.radio(
-            "Словесные n-граммы:",
-            options=[2, 3],
-            index=0,
-            format_func=lambda n: f"1–{n}",
-            horizontal=True,
-            key="train_ngram_max_radio",
-        )
-        use_stopwords_train = st.toggle(
-            "Очищать мусорные стоп-слова (кроме 'не/очень')",
-            value=bool(meta_dict.get("use_stopwords", False)),
-            key="train_stopwords_toggle",
-        )
-        filter_non_russian_train = st.toggle(
-            "Исключать чисто англ. строки из обучения",
-            value=bool(meta_dict.get("filter_non_russian", True)),
-            key="train_filter_non_ru_toggle",
+        st.caption("Для настройки алгоритмов, переобучения и просмотра бенчмарка включите «Режим разработчика (Dev)».")
+    else:
+        features_desc = (
+            "TF-IDF Word (1–2) + Char-wb (3–5)"
+            if vec_params.get("use_char_ngrams")
+            else f"TF-IDF (1–{vec_params.get('ngram_range', [1, 2])[-1]} граммы, sublinear TF)"
         )
 
-    train_settings = {
-        "algorithm": selected_algorithm,
-        "preprocessing_profile": train_profile,
-        "use_char_ngrams": bool(use_char_ngrams),
-        "use_stopwords": bool(use_stopwords_train),
-        "calibrate": bool(calibrate_probs),
-        "alpha": float(train_alpha),
-        "c_value": float(train_c_value),
-        "max_features": int(train_max_features),
-        "ngram_max": int(train_ngram_max),
-        "filter_non_russian": bool(filter_non_russian_train),
-    }
+        st.markdown("### Характеристики ядра")
+        st.markdown(
+            f"- **Алгоритм:** {model_info.algorithm or 'MultinomialNB'}\n"
+            f"- **Профиль очистки:** `{model_info.preprocessing_profile or 'nb_default'}`\n"
+            f"- **Признаки:** {features_desc}\n"
+            "- **Предобработка:** Лемматизация (`pymorphy3`), словарь сленга, склейка отрицаний\n"
+        )
 
-    if st.button("🚀 Переобучить модель сейчас", use_container_width=True, type="secondary"):
-        with st.spinner("Обучение пайплайна и расчёт кросс-валидации..."):
-            train_model(**train_settings)
-            engine.preprocessing_profile = train_profile
-            engine.reload()
-            st.success("✅ Модель переобучена и обновлена!")
-            st.rerun()
+        if model_info.model_loaded:
+            m_col1, m_col2 = st.columns(2)
+            f1_text = (
+                f"{model_info.cv_f1_macro_mean:.1%}"
+                if model_info.cv_f1_macro_mean is not None
+                else "—"
+            )
+            m_col1.metric("CV F1-macro", f1_text)
+            m_col2.metric("Словарь", model_info.vocab_size)
+            if model_info.dataset_size is not None:
+                st.caption(f"Обучающая выборка: {model_info.dataset_size} записей")
+
+        st.metric("Исправлений в Feedback", model_info.feedback_count)
+
+        st.markdown("---")
+        st.subheader("Настройки и дообучение")
+
+        algo_keys = list(ALGORITHM_LABELS.keys())
+        current_algo_key = meta_dict.get("algorithm_key")
+        default_algo_idx = algo_keys.index(current_algo_key) if current_algo_key in algo_keys else 0
+        selected_algorithm = st.selectbox(
+            "Алгоритм классификации:",
+            options=algo_keys,
+            index=default_algo_idx,
+            format_func=lambda k: ALGORITHM_LABELS[k],
+            key="train_algorithm_select",
+        )
+        use_char_ngrams = st.toggle(
+            "Символьные n-граммы (Word + Char-wb 3–5)",
+            value=bool(meta_dict.get("use_char_ngrams", True)),
+            help="Повышает устойчивость к опечаткам, сленгу и редким формам слов.",
+            key="train_char_ngrams_toggle",
+        )
+        calibrate_probs = st.toggle(
+            "Калибровка вероятностей (CalibratedCV)",
+            value=bool(meta_dict.get("calibrated", True)),
+            help="Выравнивает оценки уверенности для Байесовских моделей и LinearSVC.",
+            key="train_calibrate_toggle",
+        )
+
+        with st.expander("Тонкие параметры обучения"):
+            profile_options = ["nb_default", "minimal"]
+            current_prof = model_info.preprocessing_profile or "nb_default"
+            train_profile = st.selectbox(
+                "Профиль предобработки:",
+                options=profile_options,
+                index=profile_options.index(current_prof) if current_prof in profile_options else 0,
+                key="train_profile_select",
+            )
+            train_alpha = st.slider(
+                "Сглаживание alpha (для NB):",
+                min_value=0.05,
+                max_value=2.0,
+                value=float(meta_dict.get("alpha", 0.1)),
+                step=0.05,
+                key="train_alpha_slider",
+            )
+            train_c_value = st.slider(
+                "Регуляризация C (для LogReg/SVC):",
+                min_value=0.1,
+                max_value=5.0,
+                value=float(meta_dict.get("c_value", 1.5)),
+                step=0.1,
+                key="train_c_slider",
+            )
+            train_max_features = st.select_slider(
+                "Размер словесного словаря:",
+                options=[10000, 15000, 25000, 35000, 50000],
+                value=(
+                    int(vec_params.get("max_features", 35000))
+                    if int(vec_params.get("max_features", 35000)) in {10000, 15000, 25000, 35000, 50000}
+                    else 35000
+                ),
+                key="train_max_features_slider",
+            )
+            train_ngram_max = st.radio(
+                "Словесные n-граммы:",
+                options=[2, 3],
+                index=0,
+                format_func=lambda n: f"1–{n}",
+                horizontal=True,
+                key="train_ngram_max_radio",
+            )
+            train_cv_folds = st.select_slider(
+                "Фолды кросс-валидации (CV):",
+                options=[3, 5, 10],
+                value=int(meta_dict.get("cv_folds", 5)) if int(meta_dict.get("cv_folds", 5)) in {3, 5, 10} else 5,
+                key="train_cv_folds_slider",
+            )
+            use_stopwords_train = st.toggle(
+                "Очищать мусорные стоп-слова (кроме 'не/очень')",
+                value=bool(meta_dict.get("use_stopwords", False)),
+                key="train_stopwords_toggle",
+            )
+            filter_non_russian_train = st.toggle(
+                "Исключать чисто англ. строки из обучения",
+                value=bool(meta_dict.get("filter_non_russian", True)),
+                key="train_filter_non_ru_toggle",
+            )
+
+        train_settings = {
+            "algorithm": selected_algorithm,
+            "preprocessing_profile": train_profile,
+            "use_char_ngrams": bool(use_char_ngrams),
+            "use_stopwords": bool(use_stopwords_train),
+            "calibrate": bool(calibrate_probs),
+            "alpha": float(train_alpha),
+            "c_value": float(train_c_value),
+            "max_features": int(train_max_features),
+            "ngram_max": int(train_ngram_max),
+            "n_splits": int(train_cv_folds),
+            "filter_non_russian": bool(filter_non_russian_train),
+        }
+
+        if st.button(
+            "Переобучить модель сейчас",
+            icon=":material/model_training:",
+            width="stretch",
+            type="secondary",
+            key="sidebar_retrain_btn",
+        ):
+            with st.spinner("Обучение пайплайна и расчёт кросс-валидации..."):
+                train_model(**train_settings)
+                engine.preprocessing_profile = train_profile
+                engine.reload()
+                st.success("Модель переобучена и обновлена!")
+                st.rerun()
 
     st.markdown("---")
-    st.caption("Исследовательский проект по классификации эмоциональной окраски сообщений.")
+    st.caption("Высокоскоростная система анализа тональности текстов.")
 
 
 # ==========================================
 # ГЛАВНЫЙ ЭКРАН
 # ==========================================
 st.title("📊 Проектирование высокоскоростной системы анализа тональности текстов для пакетной и потоковой обработки сообщений")
-st.markdown(
-    f"Высокоскоростная классификация тональности для пакетной и потоковой обработки сообщений через универсальное ML-ядро "
-    f"(**{model_info.algorithm or 'MultinomialNB'}**)."
-)
+if is_dev_mode:
+    st.markdown(
+        f"Режим разработчика · Активное ML-ядро: **{model_info.algorithm or 'MultinomialNB'}**, "
+        f"корпус: **{model_info.dataset_size or '—'}** записей."
+    )
+else:
+    st.markdown(
+        "Автоматическая классификация отзывов и мониторинг эмоциональной окраски сообщений трансляций в реальном времени."
+    )
 
 if not model_info.model_loaded:
     st.error(
-        "⚠️ Артефакты модели не найдены! Нажмите 'Переобучить модель сейчас' в боковой панели "
-        "или запустите `python src/train.py`."
+        "Артефакты модели не найдены. Переключите «Режим разработчика (Dev)» в боковой панели "
+        "для обучения или запустите `python src/train.py`."
     )
     st.stop()
 
-tab_analyzer, tab_streaming, tab_metrics = st.tabs(
-    ["💬 Анализ сообщений", "📡 Потоковый анализ", "📈 Качество модели и бенчмарк"]
-)
+if is_dev_mode:
+    tab_analyzer, tab_streaming, tab_metrics = st.tabs(
+        ["💬 Анализ сообщений", "📡 Потоковый анализ", "📈 Качество модели и бенчмарк"]
+    )
+else:
+    tab_analyzer, tab_streaming = st.tabs(
+        ["💬 Анализ сообщений", "📡 Потоковый анализ"]
+    )
+    tab_metrics = None
 
 # ==========================================
 # ВКЛАДКА 1: АНАЛИЗ СООБЩЕНИЙ
@@ -318,7 +370,7 @@ with tab_analyzer:
     if messages:
         st.info(f"Подготовлено сообщений для анализа: **{len(messages)}**")
 
-        if st.button("🔍 Выполнить анализ", type="primary", use_container_width=True):
+        if st.button("Выполнить анализ", icon=":material/search:", type="primary", width="stretch", key="analyze_run_btn"):
             with st.spinner("Анализ через SentimentEngine..."):
                 batch_result = engine.predict_batch(messages)
 
@@ -342,7 +394,7 @@ with tab_analyzer:
 
         st.markdown("---")
         st.subheader("Итоговая статистика")
-        if latency_ms is not None:
+        if is_dev_mode and latency_ms is not None:
             st.caption(f"Время пакетной обработки ({len(result_df)} сообщ.): {latency_ms:.2f} мс")
 
         counts = result_df["Класс"].value_counts()
@@ -363,7 +415,7 @@ with tab_analyzer:
             if pie_sizes:
                 ax1.pie(pie_sizes, labels=pie_labels, colors=colors, autopct="%1.1f%%", startangle=90)
                 ax1.axis("equal")
-                st.pyplot(fig1)
+                st.pyplot(fig1, alt="Круговая диаграмма распределения тональности сообщений")
             plt.close(fig1)
 
         with col_bar:
@@ -372,7 +424,7 @@ with tab_analyzer:
             bar_y = [counts.get("positive", 0), counts.get("neutral", 0), counts.get("negative", 0)]
             ax2.bar(bar_x, bar_y, color=["#2e7d32", "#f9a825", "#c62828"])
             ax2.set_ylabel("Количество")
-            st.pyplot(fig2)
+            st.pyplot(fig2, alt="Столбчатая диаграмма количества сообщений по классам тональности")
             plt.close(fig2)
 
         st.markdown("---")
@@ -407,6 +459,13 @@ with tab_analyzer:
                             )
                             kw_badges = f"<div style='margin-top:4px;'><b>Триггеры:</b> {badges}</div>"
 
+                        clean_preview_html = ""
+                        if is_dev_mode and row.get("Очищенный текст"):
+                            clean_preview_html = (
+                                f"<div style='margin-top:4px; font-size:11px; color:#757575;'>"
+                                f"<b>Леммы:</b> <code>{html.escape(str(row['Очищенный текст']))}</code></div>"
+                            )
+
                         st.markdown(
                             f"<div style='padding:10px; margin-bottom:8px; background:#ffffff; "
                             f"border: 1px solid #e0e0e0; border-left: 5px solid {color_hex}; "
@@ -415,21 +474,23 @@ with tab_analyzer:
                             f"<div style='margin-top:6px; font-size:12px; color:#616161;'>"
                             f"Уверенность модели: <b>{row['Уверенность']}</b></div>"
                             f"{kw_badges}"
+                            f"{clean_preview_html}"
                             f"</div>",
                             unsafe_allow_html=True,
                         )
 
-                        with st.expander("❌ Модель ошиблась?"):
-                            correct = st.selectbox(
-                                "Укажите верный класс:",
-                                ["positive", "neutral", "negative"],
-                                index=["positive", "neutral", "negative"].index(label_key),
-                                format_func=lambda x: RU_CLASSES[x],
-                                key=f"sel_{idx}",
-                            )
-                            if st.button("Сохранить исправление", key=f"fb_btn_{idx}"):
-                                engine.save_feedback(row["Сообщение"], correct, row["Класс"])
-                                st.success("Спасибо! Исправление сохранено в feedback.csv.")
+                        if is_dev_mode:
+                            with st.expander("Модель ошиблась?"):
+                                correct = st.selectbox(
+                                    "Укажите верный класс:",
+                                    ["positive", "neutral", "negative"],
+                                    index=["positive", "neutral", "negative"].index(label_key),
+                                    format_func=lambda x: RU_CLASSES[x],
+                                    key=f"sel_{idx}",
+                                )
+                                if st.button("Сохранить исправление", key=f"fb_btn_{idx}"):
+                                    engine.save_feedback(row["Сообщение"], correct, row["Класс"])
+                                    st.success("Спасибо! Исправление сохранено в feedback.csv.")
 
         render_column(col_pos, "positive", "🟢 Позитив", CLASS_COLORS["positive"])
         render_column(col_neu, "neutral", "🟡 Нейтрал", CLASS_COLORS["neutral"])
@@ -441,93 +502,101 @@ with tab_analyzer:
         csv_bytes = export_df.to_csv(index=False).encode("utf-8-sig")
 
         st.download_button(
-            label="📥 Скачать результаты разметки (CSV)",
+            label="Скачать результаты разметки (CSV)",
+            icon=":material/download:",
             data=csv_bytes,
             file_name="sentiment_results.csv",
             mime="text/csv",
-            use_container_width=True,
+            width="stretch",
+            key="analyzer_dl_csv",
         )
 
 # ==========================================
 # ВКЛАДКА 2: ПОТОКОВЫЙ АНАЛИЗ
 # ==========================================
 with tab_streaming:
-    render_streaming_tab(engine, train_settings=train_settings)
+    render_streaming_tab(
+        engine,
+        train_settings=train_settings,
+        dev_mode=is_dev_mode,
+    )
 
 # ==========================================
-# ВКЛАДКА 3: КАЧЕСТВО МОДЕЛИ И БЕНЧМАРК
+# ВКЛАДКА 3: КАЧЕСТВО МОДЕЛИ И БЕНЧМАРК (DEV)
 # ==========================================
-with tab_metrics:
-    st.subheader("Оценка текущей модели (из models/metadata.json)")
-    meta = model_info.metadata or {}
+if tab_metrics is not None:
+    with tab_metrics:
+        st.subheader("Оценка текущей модели (из models/metadata.json)")
+        meta = model_info.metadata or {}
 
-    if not meta:
-        st.info("Метаданные обучения пока не сформированы. Запустите `python src/train.py`.")
-    else:
-        k1, k2, k3, k4 = st.columns(4)
-        k1.metric("Обучающая выборка", meta.get("dataset_size", "—"))
-        k2.metric("Размер словаря", meta.get("vocab_size", "—"))
-        f1_mean = meta.get("cv_f1_macro_mean")
-        f1_std = meta.get("cv_f1_macro_std")
-        k3.metric("CV F1-macro", f"{f1_mean:.4f}" if f1_mean is not None else "—")
-        k4.metric("Разброс (± std)", f"{f1_std:.4f}" if f1_std is not None else "—")
+        if not meta:
+            st.info("Метаданные обучения пока не сформированы. Запустите `python src/train.py`.")
+        else:
+            k1, k2, k3, k4 = st.columns(4)
+            k1.metric("Обучающая выборка", meta.get("dataset_size", "—"))
+            k2.metric("Размер словаря", meta.get("vocab_size", "—"))
+            f1_mean = meta.get("cv_f1_macro_mean")
+            f1_std = meta.get("cv_f1_macro_std")
+            k3.metric("CV F1-macro", f"{f1_mean:.4f}" if f1_mean is not None else "—")
+            k4.metric("Разброс (± std)", f"{f1_std:.4f}" if f1_std is not None else "—")
 
-        col_table, col_cm = st.columns([1.1, 1.0])
+            col_table, col_cm = st.columns([1.1, 1.0])
 
-        with col_table:
-            per_class = meta.get("per_class_metrics", {})
-            if per_class:
-                st.markdown("**Метрики по каждому классу (10-Fold Out-of-Fold CV):**")
-                cls_df = pd.DataFrame.from_dict(per_class, orient="index")
-                cls_df.index.name = "Класс"
-                st.dataframe(cls_df, use_container_width=True)
+            with col_table:
+                per_class = meta.get("per_class_metrics", {})
+                if per_class:
+                    cv_folds_num = meta.get("cv_folds", 5)
+                    st.markdown(f"**Метрики по каждому классу ({cv_folds_num}-Fold Out-of-Fold CV):**")
+                    cls_df = pd.DataFrame.from_dict(per_class, orient="index")
+                    cls_df.index.name = "Класс"
+                    st.dataframe(cls_df, width="stretch", alt="Метрики precision, recall и F1 по классам тональности")
 
-            class_dist = meta.get("class_distribution", {})
-            if class_dist:
-                st.markdown("**Баланс классов в обучающем корпусе:**")
-                dist_df = pd.DataFrame(
-                    list(class_dist.items()),
-                    columns=["Класс", "Количество примеров"],
-                )
-                st.dataframe(dist_df, use_container_width=True, hide_index=True)
+                class_dist = meta.get("class_distribution", {})
+                if class_dist:
+                    st.markdown("**Баланс классов в обучающем корпусе:**")
+                    dist_df = pd.DataFrame(
+                        list(class_dist.items()),
+                        columns=["Класс", "Количество примеров"],
+                    )
+                    st.dataframe(dist_df, width="stretch", hide_index=True, alt="Распределение примеров по классам в обучающем корпусе")
 
-        with col_cm:
-            cm = meta.get("confusion_matrix")
-            cm_labels = meta.get("confusion_matrix_labels")
-            if cm and cm_labels:
-                fig_cm = render_confusion_matrix(cm_labels, cm)
-                st.pyplot(fig_cm)
-                plt.close(fig_cm)
+            with col_cm:
+                cm = meta.get("confusion_matrix")
+                cm_labels = meta.get("confusion_matrix_labels")
+                if cm and cm_labels:
+                    fig_cm = render_confusion_matrix(cm_labels, cm)
+                    st.pyplot(fig_cm, alt="Матрица ошибок классификатора по итогам кросс-валидации")
+                    plt.close(fig_cm)
 
-    st.markdown("---")
-    st.subheader("Сравнительный научный бенчмарк алгоритмов")
-    bench = load_benchmark_data()
+        st.markdown("---")
+        st.subheader("Сравнительный научный бенчмарк алгоритмов")
+        bench = load_benchmark_data()
 
-    if not bench or not bench.get("results"):
-        st.info(
-            "Результаты бенчмарка не найдены. Запустите в терминале:\n"
-            "`python src/experiments/benchmark.py`"
-        )
-    else:
-        st.caption(
-            f"Корпус: {bench.get('dataset_size')} сообщений | "
-            f"Валидация: {bench.get('cv_folds')}-Fold Stratified CV | "
-            f"Профиль очистки: `{bench.get('preprocessing_profile')}`"
-        )
-        bench_df = pd.DataFrame(bench["results"])
-        display_df = bench_df.rename(
-            columns={
-                "model": "Модель",
-                "f1_macro_mean": "F1-macro",
-                "f1_macro_std": "Std",
-                "accuracy_mean": "Accuracy",
-                "fit_time_sec": "Обучение (с)",
-                "infer_1000_ms": "Инференс 1k (мс)",
-                "clf_size_kb": "Веса (КБ)",
-            }
-        )
-        st.dataframe(display_df, use_container_width=True, hide_index=True)
+        if not bench or not bench.get("results"):
+            st.info(
+                "Результаты бенчмарка не найдены. Запустите в терминале:\n"
+                "`python src/experiments/benchmark.py`"
+            )
+        else:
+            st.caption(
+                f"Корпус: {bench.get('dataset_size')} сообщений | "
+                f"Валидация: {bench.get('cv_folds')}-Fold Stratified CV | "
+                f"Профиль очистки: `{bench.get('preprocessing_profile')}`"
+            )
+            bench_df = pd.DataFrame(bench["results"])
+            display_df = bench_df.rename(
+                columns={
+                    "model": "Модель",
+                    "f1_macro_mean": "F1-macro",
+                    "f1_macro_std": "Std",
+                    "accuracy_mean": "Accuracy",
+                    "fit_time_sec": "Обучение (с)",
+                    "infer_1000_ms": "Инференс 1k (мс)",
+                    "clf_size_kb": "Веса (КБ)",
+                }
+            )
+            st.dataframe(display_df, width="stretch", hide_index=True, alt="Сравнительная таблица метрик качества и скорости 11 моделей")
 
-        fig_bench = render_benchmark_charts(bench_df)
-        st.pyplot(fig_bench)
-        plt.close(fig_bench)
+            fig_bench = render_benchmark_charts(bench_df)
+            st.pyplot(fig_bench, alt="Графики сравнения F1-macro и скорости инференса для 11 конфигураций")
+            plt.close(fig_bench)

@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 import re
-from typing import Dict, Literal, Optional, Tuple
+from typing import Dict, List, Literal, Optional, Tuple
 
 import pandas as pd
 import pymorphy3
@@ -82,6 +82,35 @@ def normalize_slang(text: str, slang_dict: Optional[Dict[str, Tuple[str, str]]] 
     return text
 
 
+def _expand_slang_lemmas(
+    lemmas: List[str],
+    slang_dict: Optional[Dict[str, Tuple[str, str]]] = None,
+) -> List[str]:
+    """Дополнительно раскрывает сленг на уровне лемм (покрывает словоформы вроде 'чилим' -> 'чилить')."""
+    slang = slang_dict if slang_dict is not None else get_slang_dict()
+    if not slang:
+        return lemmas
+
+    expanded: List[str] = []
+    for tok in lemmas:
+        entry = slang.get(tok)
+        if entry is None:
+            expanded.append(tok)
+            continue
+        norm, kind = entry
+        if kind == "intensifier":
+            expanded.append("очень")
+        elif kind == "polarity":
+            parts = _NON_ALPHA_RE.sub(" ", norm.lower()).split()
+            if parts:
+                expanded.extend(parts)
+            else:
+                expanded.append(tok)
+        else:
+            expanded.append(tok)
+    return expanded
+
+
 def _strip_technical_noise(text: str) -> str:
     """Удаляет ссылки, HTML-теги, email-адреса и схлопывает лишние пробелы."""
     text = _URL_RE.sub(" ", text)
@@ -120,6 +149,7 @@ def clean(text: str, profile: PreprocessingProfile = "nb_default") -> str:
         return ""
 
     lemmas = [_lemmatize_word(w) for w in cleaned.split()]
+    lemmas = _expand_slang_lemmas(lemmas)
 
     result = []
     i = 0

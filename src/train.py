@@ -21,8 +21,9 @@ if __name__ == "__main__":
     )
     parser.add_argument("--profile", choices=["nb_default", "minimal"], default="nb_default")
     parser.add_argument("--no-char-ngrams", action="store_true")
+    parser.add_argument("--use-stopwords", action="store_true")
     parser.add_argument("--no-calibrate", action="store_true")
-    parser.add_argument("--alpha", type=float, default=0.3)
+    parser.add_argument("--alpha", type=float, default=0.1)
     parser.add_argument("--c-value", type=float, default=1.5)
     parser.add_argument("--max-features", type=int, default=25000)
     parser.add_argument("--ngram-max", type=int, choices=[1, 2, 3], default=2)
@@ -33,6 +34,7 @@ if __name__ == "__main__":
         preprocessing_profile=args.profile,
         algorithm=args.algorithm,
         use_char_ngrams=not args.no_char_ngrams,
+        use_stopwords=args.use_stopwords,
         calibrate=not args.no_calibrate,
         alpha=args.alpha,
         c_value=args.c_value,

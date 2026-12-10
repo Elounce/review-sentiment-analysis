@@ -1,10 +1,11 @@
 {
-  "trained_at": "2026-12-06T22:27:09.960310+00:00",
+  "trained_at": "2026-12-10T15:47:34.803500+00:00",
   "algorithm": "MultinomialNB (Word+Char, Calibrated)",
   "algorithm_key": "multinomial_nb",
   "calibrated": true,
   "use_char_ngrams": true,
-  "alpha": 0.3,
+  "use_stopwords": false,
+  "alpha": 0.1,
   "c_value": 1.5,
   "filter_non_russian": true,
   "preprocessing_profile": "nb_default",
@@ -21,9 +22,10 @@
     ],
     "min_df": 2,
     "sublinear_tf": true,
-    "use_char_ngrams": true
+    "use_char_ngrams": true,
+    "use_stopwords": false
   },
-  "vocab_size": 56977,
+  "vocab_size": 56990,
   "dataset_size": 12614,
   "class_distribution": {
     "negative": 4247,
@@ -32,37 +34,37 @@
   },
   "cv_folds": 10,
   "cv_random_state": 42,
-  "cv_f1_macro_mean": 0.674,
-  "cv_f1_macro_std": 0.0076,
+  "cv_f1_macro_mean": 0.6737,
+  "cv_f1_macro_std": 0.0089,
   "cv_fold_scores": [
-    0.6622,
-    0.6594,
-    0.6715,
-    0.6749,
-    0.6762,
-    0.677,
-    0.6854,
-    0.6753,
-    0.6818,
-    0.6762
+    0.6607,
+    0.6632,
+    0.6588,
+    0.675,
+    0.6833,
+    0.6764,
+    0.6847,
+    0.6806,
+    0.6781,
+    0.6763
   ],
   "per_class_metrics": {
     "negative": {
-      "precision": 0.657,
-      "recall": 0.676,
-      "f1": 0.6664,
+      "precision": 0.6602,
+      "recall": 0.6725,
+      "f1": 0.6663,
       "support": 4247
     },
     "neutral": {
-      "precision": 0.5767,
-      "recall": 0.5895,
-      "f1": 0.583,
+      "precision": 0.5723,
+      "recall": 0.5959,
+      "f1": 0.5838,
       "support": 4192
     },
     "positive": {
-      "precision": 0.7939,
-      "recall": 0.7528,
-      "f1": 0.7728,
+      "precision": 0.7958,
+      "recall": 0.7478,
+      "f1": 0.7711,
       "support": 4175
     }
   },
@@ -73,19 +75,19 @@
   ],
   "confusion_matrix": [
     [
-      2871,
-      1174,
-      202
+      2856,
+      1191,
+      200
     ],
     [
-      1107,
-      2471,
-      614
+      1093,
+      2498,
+      601
     ],
     [
-      392,
-      640,
-      3143
+      377,
+      676,
+      3122
     ]
   ]
 }

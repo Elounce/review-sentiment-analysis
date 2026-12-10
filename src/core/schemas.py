@@ -111,8 +111,9 @@ class RetrainRequest(BaseModel):
     algorithm: ModelAlgorithm = "multinomial_nb"
     preprocessing_profile: Literal["nb_default", "minimal"] = "nb_default"
     use_char_ngrams: bool = True
+    use_stopwords: bool = False
     calibrate: bool = True
-    alpha: float = Field(default=0.3, gt=0.0, le=10.0)
+    alpha: float = Field(default=0.1, gt=0.0, le=10.0)
     c_value: float = Field(default=1.5, gt=0.0, le=20.0)
     max_features: int = Field(default=25000, ge=1000, le=100000)
     ngram_max: int = Field(default=2, ge=1, le=3)

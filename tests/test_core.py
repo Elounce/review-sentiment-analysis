@@ -92,6 +92,11 @@ def test_load_all_data_includes_optional_stream_corpus(tmp_path):
 def test_clean_supports_stream_chat_slang():
     assert "хорошо" in clean("крутяк зачёт нормик", profile="nb_default")
     assert "плохо" in clean("лагает и нет звука", profile="nb_default")
+    # Словоформы сленга: 'чилим' и 'инпут лаг'
+    assert "отдыхать" in clean("сидим чилим на стриме", profile="nb_default")
+    assert "хорошо" in clean("сидим чилим на стриме", profile="nb_default")
+    assert "плохо" in clean("жёсткий инпут лаг", profile="nb_default")
+    assert "сбой" in clean("инпутлаг бесит", profile="nb_default")
 
 
 def test_train_model_supports_word_char_calibrated_and_explain(tmp_path):

@@ -611,7 +611,7 @@ def test_stream_pipeline_filters_english_emotes_applies_threshold_and_records_in
         _raw_msg("PogChamp LUL", 1.0, author="viewer2", source="twitch"),
         _raw_msg("😂🔥", 2.0, author="viewer3", source="twitch"),
         _raw_msg("отличный стрим KEKW", 3.0, author="viewer4", source="twitch"),
-        _raw_msg("Всем привет, трансляция уже началась?", 4.0, author="viewer5", source="twitch"),
+        _raw_msg("Посмотрим, какие графики выведут на экран.", 4.0, author="viewer5", source="twitch"),
         _raw_msg("KEKW", 4.5, author="viewer6", source="twitch"),  # dropped by FloodFilter, MUST stay in raw log!
     ]
 
@@ -636,10 +636,10 @@ def test_stream_pipeline_filters_english_emotes_applies_threshold_and_records_in
     assert by_text["отличный стрим KEKW"].clean_text != ""
     assert by_text["отличный стрим KEKW"].scoring_note is None
 
-    # Low-confidence Russian question falls back cleanly to neutral
-    assert by_text["Всем привет, трансляция уже началась?"].label == "neutral"
-    assert by_text["Всем привет, трансляция уже началась?"].sentiment_score == 0.0
-    assert by_text["Всем привет, трансляция уже началась?"].scoring_note == "low_confidence"
+    # Low-confidence Russian message falls back cleanly to neutral
+    assert by_text["Посмотрим, какие графики выведут на экран."].label == "neutral"
+    assert by_text["Посмотрим, какие графики выведут на экран."].sentiment_score == 0.0
+    assert by_text["Посмотрим, какие графики выведут на экран."].scoring_note == "low_confidence"
 
     # Enable autosave mid-session and verify backfill writes ALL 6 raw untouched messages
     pipeline.set_log_path(log_file, backfill_existing=True)

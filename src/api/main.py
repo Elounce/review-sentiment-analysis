@@ -34,10 +34,10 @@ def create_app(engine: Optional[SentimentEngine] = None) -> FastAPI:
                 manager.stop()
 
     fastapi_app = FastAPI(
-        title="Message Sentiment Core API",
+        title="Проектирование высокоскоростной системы анализа тональности текстов для пакетной и потоковой обработки сообщений",
         description=(
-            "Универсальный REST API для классификации эмоциональной окраски сообщений "
-            "на базе наивного байесовского классификатора (ComplementNB)."
+            "Универсальный REST API для пакетной и потоковой классификации тональности текстов "
+            "на базе наивного байесовского классификатора и линейных моделей Scikit-Learn."
         ),
         version="1.0.0",
         lifespan=lifespan,
@@ -133,6 +133,7 @@ def create_app(engine: Optional[SentimentEngine] = None) -> FastAPI:
             preprocessing_profile=req.preprocessing_profile,
             algorithm=req.algorithm,
             use_char_ngrams=req.use_char_ngrams,
+            use_stopwords=req.use_stopwords,
             calibrate=req.calibrate,
             alpha=req.alpha,
             c_value=req.c_value,

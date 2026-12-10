@@ -24,6 +24,16 @@ DEFAULT_MODELS_DIR = PROJECT_ROOT / "models"
 
 _CYRILLIC_RE = re.compile(r"[а-яёА-ЯЁ]")
 
+# Стоп-слова без отрицаний ('не', 'нет', 'ни', 'без'), усилителей ('очень', 'сильно', 'крайне')
+# и слов сомнения ('вроде', 'кажется'), чтобы не терять смысловые акценты.
+SAFE_STOPWORDS: List[str] = [
+    "а", "и", "в", "во", "на", "с", "со", "к", "ко", "по", "о", "об", "от", "до",
+    "из", "у", "за", "над", "под", "при", "про", "для", "же", "бы", "ли",
+    "то", "вот", "ну", "это", "этот", "эта", "эти", "весь", "всё", "все", "тут",
+    "там", "где", "когда", "как", "что", "кто", "он", "она", "оно", "они",
+    "мы", "вы", "ты", "я", "мой", "твой", "свой", "наш", "ваш", "его", "её", "их",
+]
+
 ALGORITHM_LABELS: Dict[ModelAlgorithm, str] = {
     "multinomial_nb": "MultinomialNB",
     "complement_nb": "ComplementNB",
@@ -89,13 +99,16 @@ def build_vectorizer(
     ngram_max: int = 2,
     min_df: int = 2,
     use_char_ngrams: bool = True,
+    use_stopwords: bool = False,
 ) -> Tuple[Any, Dict[str, object]]:
     """Создаёт word- или комбинированный word + char_wb TF-IDF векторизатор."""
+    stop_words = SAFE_STOPWORDS if use_stopwords else None
     word_tfidf = TfidfVectorizer(
         max_features=max_features,
         ngram_range=(1, int(ngram_max)),
         min_df=min_df,
         sublinear_tf=True,
+        stop_words=stop_words,
     )
     if not use_char_ngrams:
         params: Dict[str, object] = {
@@ -104,6 +117,7 @@ def build_vectorizer(
             "min_df": min_df,
             "sublinear_tf": True,
             "use_char_ngrams": False,
+            "use_stopwords": bool(use_stopwords),
         }
         return word_tfidf, params
 
@@ -132,13 +146,14 @@ def build_vectorizer(
         "min_df": min_df,
         "sublinear_tf": True,
         "use_char_ngrams": True,
+        "use_stopwords": bool(use_stopwords),
     }
     return union, params
 
 
 def build_estimator(
     algorithm: ModelAlgorithm = "multinomial_nb",
-    alpha: float = 0.3,
+    alpha: float = 0.1,
     c_value: float = 1.5,
     calibrate: bool = True,
     random_state: int = 42,
@@ -190,8 +205,9 @@ def train_model(
     preprocessing_profile: PreprocessingProfile = "nb_default",
     algorithm: ModelAlgorithm = "multinomial_nb",
     use_char_ngrams: bool = True,
+    use_stopwords: bool = False,
     calibrate: bool = True,
-    alpha: float = 0.3,
+    alpha: float = 0.1,
     c_value: float = 1.5,
     max_features: int = 25000,
     ngram_max: int = 2,
@@ -236,6 +252,7 @@ def train_model(
         ngram_max=ngram_max,
         min_df=resolved_min_df,
         use_char_ngrams=use_char_ngrams,
+        use_stopwords=use_stopwords,
     )
     estimator_step, is_calibrated = build_estimator(
         algorithm=algorithm,
@@ -301,6 +318,7 @@ def train_model(
         "algorithm_key": algorithm,
         "calibrated": is_calibrated,
         "use_char_ngrams": use_char_ngrams,
+        "use_stopwords": use_stopwords,
         "alpha": alpha,
         "c_value": c_value,
         "filter_non_russian": filter_non_russian,

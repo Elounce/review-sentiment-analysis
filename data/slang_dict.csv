@@ -128,3 +128,52 @@ slang,нормализация,класс_частотность,тип
 жёстко,очень,neg,intensifier
 жестко,очень,neg,intensifier
 реально,очень,neutral,intensifier
+бб,"пока, нормально",neutral,polarity
+гг,"хорошо, отлично",pos,polarity
+гж,"молодец, отлично",pos,polarity
+чилить,"отдыхать, хорошо",pos,polarity
+чиллить,"отдыхать, хорошо",pos,polarity
+чилим,"отдыхать, хорошо",pos,polarity
+инпутлаг,"тормозит, сбой, плохо",neg,polarity
+инпут лаг,"тормозит, сбой, плохо",neg,phrase
+читерить,"обман, плохо",neg,polarity
+читерит,"обман, плохо",neg,polarity
+спат,"спать, обычно",neutral,polarity
+тырнэты,"интернет, обычно",neutral,polarity
+ахуенный,"отлично, супер",pos,polarity
+охуенный,"отлично, супер",pos,polarity
+ахуенно,"отлично, супер",pos,polarity
+охуенно,"отлично, супер",pos,polarity
+срань,"отвратительно, плохо",neg,polarity
+прикольный,"хорошо, понравилось",pos,polarity
+легчайший,"отлично, супер",pos,polarity
+кайфовый,"отлично, приятно",pos,polarity
+имбовый,"отлично, лучший",pos,polarity
+кринжовый,"стыдно, неприятно, плохо",neg,polarity
+глючный,"сбой, плохо",neg,polarity
+угарный,"весело, хорошо",pos,polarity
+лагать,"тормозит, сбой, плохо",neg,polarity
+фризить,"тормозит, сбой, плохо",neg,polarity
+виснуть,"тормозит, сбой, плохо",neg,polarity
+зависать,"тормозит, сбой, плохо",neg,polarity
+крашиться,"сбой, плохо",neg,polarity
+руинить,"портить, плохо",neg,polarity
+тильтовать,"раздражает, плохо",neg,polarity
+тильт,"раздражает, плохо",neg,polarity
+бомбить,"раздражает, плохо",neg,polarity
+рофлить,"смешно, весело",pos,polarity
+рофл,"смешно, весело",pos,polarity
+найс,"хорошо, отлично",pos,polarity
+изи,"отлично, легко",pos,polarity
+афк,"отошёл, обычно",neutral,polarity
+тащить,"молодец, хорошо",pos,polarity
+госпади,очень,neutral,intensifier
+топовый,"отлично, лучший",pos,polarity
+шо,"что",neutral,polarity
+пофиг,"безразлично, нормально",neutral,polarity
+заруинить,"портить, плохо",neg,polarity
+заруинил,"портить, плохо",neg,polarity
+задрал,"раздражает, плохо",neg,polarity
+задрали,"раздражает, плохо",neg,polarity
+катка,"игра, обычно",neutral,polarity
+хайлайт,"впечатление, отлично",pos,polarity

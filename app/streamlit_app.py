@@ -23,7 +23,7 @@ from src.core.trainer import ALGORITHM_LABELS, train_model
 # КОНФИГУРАЦИЯ СТРАНИЦЫ
 # ==========================================
 st.set_page_config(
-    page_title="Анализ эмоциональной окраски сообщений",
+    page_title="Проектирование высокоскоростной системы анализа тональности текстов для пакетной и потоковой обработки сообщений",
     page_icon="📊",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -190,7 +190,7 @@ with st.sidebar:
             "Сглаживание alpha (для NB):",
             min_value=0.05,
             max_value=2.0,
-            value=float(meta_dict.get("alpha", 0.3)),
+            value=float(meta_dict.get("alpha", 0.1)),
             step=0.05,
             key="train_alpha_slider",
         )
@@ -220,6 +220,11 @@ with st.sidebar:
             horizontal=True,
             key="train_ngram_max_radio",
         )
+        use_stopwords_train = st.toggle(
+            "Очищать мусорные стоп-слова (кроме 'не/очень')",
+            value=bool(meta_dict.get("use_stopwords", False)),
+            key="train_stopwords_toggle",
+        )
         filter_non_russian_train = st.toggle(
             "Исключать чисто англ. строки из обучения",
             value=bool(meta_dict.get("filter_non_russian", True)),
@@ -230,6 +235,7 @@ with st.sidebar:
         "algorithm": selected_algorithm,
         "preprocessing_profile": train_profile,
         "use_char_ngrams": bool(use_char_ngrams),
+        "use_stopwords": bool(use_stopwords_train),
         "calibrate": bool(calibrate_probs),
         "alpha": float(train_alpha),
         "c_value": float(train_c_value),
@@ -253,9 +259,9 @@ with st.sidebar:
 # ==========================================
 # ГЛАВНЫЙ ЭКРАН
 # ==========================================
-st.title("📊 Анализ эмоциональной окраски сообщений")
+st.title("📊 Проектирование высокоскоростной системы анализа тональности текстов для пакетной и потоковой обработки сообщений")
 st.markdown(
-    f"Классификация тональности сообщений и отзывов через универсальное ML-ядро "
+    f"Высокоскоростная классификация тональности для пакетной и потоковой обработки сообщений через универсальное ML-ядро "
     f"(**{model_info.algorithm or 'MultinomialNB'}**)."
 )
 

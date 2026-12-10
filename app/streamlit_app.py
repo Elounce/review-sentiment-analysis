@@ -18,6 +18,7 @@ import streamlit as st
 from app.streaming_tab import render_streaming_tab
 from src.core.engine import SentimentEngine
 from src.core.trainer import ALGORITHM_LABELS, train_model
+from src.youtube_comments import YouTubeCommentsError, fetch_youtube_comments
 
 # ==========================================
 # КОНФИГУРАЦИЯ СТРАНИЦЫ
@@ -328,18 +329,36 @@ else:
     )
     tab_metrics = None
 
+def _run_batch_analysis(target_engine: SentimentEngine, texts) -> None:
+    """Выполняет пакетный анализ и сохраняет таблицу результатов в session_state."""
+    batch_result = target_engine.predict_batch(texts)
+    st.session_state["result_df"] = pd.DataFrame(
+        [
+            {
+                "Сообщение": res.text,
+                "Очищенный текст": res.clean_text,
+                "Класс": res.label,
+                "Уверенность": f"{res.confidence:.0%}",
+                "Ключевые слова": res.triggers,
+            }
+            for res in batch_result.results
+        ]
+    )
+    st.session_state["last_latency_ms"] = batch_result.total_latency_ms
+
+
 # ==========================================
 # ВКЛАДКА 1: АНАЛИЗ СООБЩЕНИЙ
 # ==========================================
 with tab_analyzer:
-    col_a, col_b = st.columns(2)
+    col_a, col_b, col_c = st.columns([1.0, 1.15, 1.05])
 
     with col_a:
         st.subheader("📁 1. Загрузите файл")
         uploaded = st.file_uploader("Поддерживаются форматы CSV или TXT", type=["csv", "txt"])
 
     with col_b:
-        st.subheader("✍️ 2. Или введите текст вручную")
+        st.subheader("✍️ 2. Или введите текст")
         manual_text = st.text_area(
             "Каждое сообщение — с новой строки:",
             placeholder=(
@@ -348,6 +367,42 @@ with tab_analyzer:
                 "Обычная вещь, ожидал большего, но сойдет."
             ),
             height=160,
+        )
+
+    with col_c:
+        st.subheader("▶️ 3. Или с YouTube")
+        yt_url = st.text_input(
+            "Ссылка на видео / Shorts / ID:",
+            placeholder="https://www.youtube.com/watch?v=... или youtu.be/...",
+            key="yt_url_input",
+        )
+        yt_c1, yt_c2 = st.columns(2)
+        yt_limit = int(
+            yt_c1.number_input(
+                "Лимит:",
+                min_value=10,
+                max_value=500,
+                value=100,
+                step=10,
+                key="yt_limit_input",
+            )
+        )
+        yt_sort = yt_c2.selectbox(
+            "Сортировка:",
+            options=["popular", "recent"],
+            format_func=lambda v: "Популярные" if v == "popular" else "Сначала новые",
+            key="yt_sort_select",
+        )
+        yt_russian_only = st.toggle(
+            "Только с русским текстом",
+            value=True,
+            key="yt_russian_only_toggle",
+        )
+        yt_fetch_clicked = st.button(
+            "Загрузить и проанализировать",
+            icon=":material/cloud_download:",
+            width="stretch",
+            key="yt_fetch_btn",
         )
 
     messages = []
@@ -365,28 +420,55 @@ with tab_analyzer:
     if manual_text:
         messages += [line.strip() for line in manual_text.split("\n") if line.strip()]
 
+    yt_fetch_succeeded = False
+    if yt_fetch_clicked:
+        if not yt_url.strip():
+            st.warning("Укажите ссылку на видео YouTube или его 11-символьный ID.")
+        else:
+            with st.spinner("Загрузка комментариев с YouTube..."):
+                try:
+                    yt_items = fetch_youtube_comments(
+                        yt_url,
+                        limit=yt_limit,
+                        sort_by=yt_sort,
+                        russian_only=bool(yt_russian_only),
+                    )
+                    if not yt_items:
+                        st.warning(
+                            "Комментарии не найдены (возможно, они отключены под видео "
+                            "или не прошли фильтр языка)."
+                        )
+                    else:
+                        st.session_state["yt_loaded_messages"] = [item["text"] for item in yt_items]
+                        st.session_state["yt_loaded_info"] = (
+                            f"YouTube ({yt_items[0]['video_id']}): загружено {len(yt_items)} комм."
+                        )
+                        yt_fetch_succeeded = True
+                except YouTubeCommentsError as exc:
+                    st.error(f"Не удалось загрузить комментарии: {exc}")
+
+    yt_messages = st.session_state.get("yt_loaded_messages") or []
+    if yt_messages:
+        yt_info_col, yt_clear_col = st.columns([3.0, 1.0], vertical_alignment="center")
+        yt_info_col.caption(st.session_state.get("yt_loaded_info", f"Загружено с YouTube: {len(yt_messages)}"))
+        if yt_clear_col.button("Очистить YouTube", key="yt_clear_btn"):
+            st.session_state["yt_loaded_messages"] = []
+            st.session_state["yt_loaded_info"] = ""
+            st.rerun()
+        messages += yt_messages
+
     messages = [msg for msg in messages if len(msg) > 2]
+
+    if yt_fetch_succeeded and messages:
+        with st.spinner("Анализ загруженных комментариев..."):
+            _run_batch_analysis(engine, messages)
 
     if messages:
         st.info(f"Подготовлено сообщений для анализа: **{len(messages)}**")
 
         if st.button("Выполнить анализ", icon=":material/search:", type="primary", width="stretch", key="analyze_run_btn"):
             with st.spinner("Анализ через SentimentEngine..."):
-                batch_result = engine.predict_batch(messages)
-
-                st.session_state["result_df"] = pd.DataFrame(
-                    [
-                        {
-                            "Сообщение": res.text,
-                            "Очищенный текст": res.clean_text,
-                            "Класс": res.label,
-                            "Уверенность": f"{res.confidence:.0%}",
-                            "Ключевые слова": res.triggers,
-                        }
-                        for res in batch_result.results
-                    ]
-                )
-                st.session_state["last_latency_ms"] = batch_result.total_latency_ms
+                _run_batch_analysis(engine, messages)
 
     if "result_df" in st.session_state:
         result_df = st.session_state["result_df"]

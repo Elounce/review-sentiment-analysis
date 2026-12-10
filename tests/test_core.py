@@ -251,3 +251,51 @@ def test_prepare_data_normalizes_and_merges_all_sources(tmp_path):
     assert labels_by_text["Отзыв про банк хороший"] == "positive"
     assert labels_by_text["Обычный тариф"] == "neutral"
     assert labels_by_text["Банк ужасный"] == "negative"
+
+
+def test_fetch_youtube_comments_filters_and_deduplicates():
+    from src.youtube_comments import YouTubeCommentsError, fetch_youtube_comments
+
+    class FakeDownloader:
+        def __init__(self):
+            self.calls = []
+
+        def get_comments_from_url(self, youtube_url, sort_by=0):
+            self.calls.append((youtube_url, sort_by))
+            return iter(
+                [
+                    {"text": "Отличный обзор, всё понятно!", "author": "u1", "time": "1 day ago", "votes": "5"},
+                    {"text": "Nice video!", "author": "u2", "time": "1 day ago", "votes": "1"},
+                    {"text": "ок", "author": "u3", "time": "1 day ago", "votes": "0"},
+                    {"text": "Отличный обзор, всё понятно!", "author": "u4", "time": "1 day ago", "votes": "0"},
+                    {"text": "Не понравилось качество звука.", "author": "u5", "time": "2 hours ago", "votes": "2"},
+                ]
+            )
+
+    fake = FakeDownloader()
+    items = fetch_youtube_comments(
+        "https://youtu.be/dQw4w9WgXcQ?t=10",
+        limit=10,
+        sort_by="recent",
+        russian_only=True,
+        downloader=fake,
+    )
+    assert fake.calls == [("https://www.youtube.com/watch?v=dQw4w9WgXcQ", 1)]
+    assert [it["text"] for it in items] == [
+        "Отличный обзор, всё понятно!",
+        "Не понравилось качество звука.",
+    ]
+    assert items[0]["video_id"] == "dQw4w9WgXcQ"
+
+    # Without russian_only English comments are preserved too
+    all_items = fetch_youtube_comments(
+        "dQw4w9WgXcQ",
+        limit=10,
+        sort_by="popular",
+        russian_only=False,
+        downloader=FakeDownloader(),
+    )
+    assert "Nice video!" in [it["text"] for it in all_items]
+
+    with pytest.raises(YouTubeCommentsError):
+        fetch_youtube_comments("https://ozon.ru/product/123", downloader=FakeDownloader())

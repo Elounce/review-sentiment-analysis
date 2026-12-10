@@ -27,6 +27,7 @@ if __name__ == "__main__":
     parser.add_argument("--c-value", type=float, default=1.5)
     parser.add_argument("--max-features", type=int, default=25000)
     parser.add_argument("--ngram-max", type=int, choices=[1, 2, 3], default=2)
+    parser.add_argument("--cv-folds", type=int, default=10)
     parser.add_argument("--keep-non-russian", action="store_true")
     args = parser.parse_args()
 
@@ -41,6 +42,7 @@ if __name__ == "__main__":
         max_features=args.max_features,
         ngram_max=args.ngram_max,
         filter_non_russian=not args.keep_non_russian,
+        n_splits=args.cv_folds,
     )
 
     print("\nКонтрольные тесты работы классификатора:")

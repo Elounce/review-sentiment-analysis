@@ -13,6 +13,13 @@ PreprocessingProfile = Literal["nb_default", "minimal"]
 
 _morph = pymorphy3.MorphAnalyzer()
 _slang_dict: Optional[Dict[str, Tuple[str, str]]] = None
+_slang_compiled: Optional[
+    Tuple[
+        List[Tuple[str, str]],
+        List[Tuple[str, re.Pattern[str], str]],
+        List[Tuple[str, re.Pattern[str]]],
+    ]
+] = None
 
 _URL_RE = re.compile(r"http\S+|www\.\S+", re.IGNORECASE)
 _HTML_RE = re.compile(r"<.*?>")
@@ -29,9 +36,35 @@ def _lemmatize_word(word: str) -> str:
     return _morph.parse(word)[0].normal_form
 
 
+def _compile_slang_rules(
+    slang: Dict[str, Tuple[str, str]],
+) -> Tuple[
+    List[Tuple[str, str]],
+    List[Tuple[str, re.Pattern[str], str]],
+    List[Tuple[str, re.Pattern[str]]],
+]:
+    """Компилирует правила замены сленга для быстрого многократного применения."""
+    phrases = sorted(
+        [(k, v[0]) for k, v in slang.items() if v[1] == "phrase"],
+        key=lambda x: len(x[0]),
+        reverse=True,
+    )
+    polarities = [
+        (k, re.compile(r"\b" + re.escape(k) + r"\b"), v[0])
+        for k, v in slang.items()
+        if v[1] == "polarity"
+    ]
+    intensifiers = [
+        (k, re.compile(r"\b" + re.escape(k) + r"\b"))
+        for k, v in slang.items()
+        if v[1] == "intensifier"
+    ]
+    return phrases, polarities, intensifiers
+
+
 def get_slang_dict(slang_path: Optional[Path] = None) -> Dict[str, Tuple[str, str]]:
     """Загружает и кэширует словарь интернет-сленга из data/slang_dict.csv."""
-    global _slang_dict
+    global _slang_dict, _slang_compiled
     if _slang_dict is not None and slang_path is None:
         return _slang_dict
 
@@ -39,6 +72,7 @@ def get_slang_dict(slang_path: Optional[Path] = None) -> Dict[str, Tuple[str, st
     if not target_path.is_file():
         if slang_path is None:
             _slang_dict = {}
+            _slang_compiled = ([], [], [])
         return {}
 
     try:
@@ -51,33 +85,43 @@ def get_slang_dict(slang_path: Optional[Path] = None) -> Dict[str, Tuple[str, st
             parsed[key] = (norm, kind)
         if slang_path is None:
             _slang_dict = parsed
+            _slang_compiled = _compile_slang_rules(parsed)
         return parsed
     except Exception:
         if slang_path is None:
             _slang_dict = {}
+            _slang_compiled = ([], [], [])
         return {}
 
 
 def normalize_slang(text: str, slang_dict: Optional[Dict[str, Tuple[str, str]]] = None) -> str:
     """Заменяет сленговые выражения на их эмоциональные/литературные аналоги."""
-    slang = slang_dict if slang_dict is not None else get_slang_dict()
-    if not slang:
-        return text
+    if slang_dict is None:
+        slang = get_slang_dict()
+        if not slang:
+            return text
+        rules = _slang_compiled if _slang_compiled is not None else _compile_slang_rules(slang)
+    else:
+        if not slang_dict:
+            return text
+        rules = _compile_slang_rules(slang_dict)
+
+    phrases, polarities, intensifiers = rules
 
     # Шаг 1: устойчивые фразы (от длинных к коротким)
-    phrases = {k: v for k, v in slang.items() if v[1] == "phrase"}
-    for phrase, (norm, _) in sorted(phrases.items(), key=lambda x: len(x[0]), reverse=True):
-        text = text.replace(phrase, norm)
+    for phrase, norm in phrases:
+        if phrase in text:
+            text = text.replace(phrase, norm)
 
     # Шаг 2: отдельные эмоциональные сленговые слова
-    polarities = {k: v for k, v in slang.items() if v[1] == "polarity"}
-    for word, (norm, _) in polarities.items():
-        text = re.sub(r"\b" + re.escape(word) + r"\b", norm, text)
+    for word, pattern, norm in polarities:
+        if word in text:
+            text = pattern.sub(norm, text)
 
     # Шаг 3: усилители
-    intensifiers = {k: v for k, v in slang.items() if v[1] == "intensifier"}
-    for word, _ in intensifiers.items():
-        text = re.sub(r"\b" + re.escape(word) + r"\b", "очень", text)
+    for word, pattern in intensifiers:
+        if word in text:
+            text = pattern.sub("очень", text)
 
     return text
 

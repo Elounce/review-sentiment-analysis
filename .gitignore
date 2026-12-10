@@ -64,6 +64,8 @@ $RECYCLE.BIN/
 *.tmp
 .pytest_cache/
 data/logs/
+data/raw_datasets/
+data/unified_corpus.csv
 
 # ==========================================
 # Опционально: ML-модели и динамические данные

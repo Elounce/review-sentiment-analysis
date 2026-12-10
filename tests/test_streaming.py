@@ -603,7 +603,7 @@ def test_stream_pipeline_filters_english_emotes_applies_threshold_and_records_in
     pipeline = StreamPipeline(
         engine=engine,
         filter_config=FloodFilterConfig(min_text_length=2, max_identical_global=1),
-        scoring_config=StreamScoringConfig(ignore_latin_tokens=True, min_confidence=0.42),
+        scoring_config=StreamScoringConfig(ignore_latin_tokens=True, min_confidence=0.60),
     )
 
     batch = [

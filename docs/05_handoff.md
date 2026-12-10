@@ -17,10 +17,11 @@
 
 1. **Универсальное ML-ядро (`src/core/`):**
    - `src/core/schemas.py` — Pydantic v2 схемы (`MessageInput`, `PredictionResult`, `BatchPredictRequest`, `BatchPredictResponse`, `FeedbackRequest`, `ModelInfoResponse`, `RetrainRequest`, `RetrainResponse`).
-   - `src/core/preprocess.py` — предобработка с кэшированием лемматизации `pymorphy3` (`@lru_cache(maxsize=50000)`), нормализацией сленга и раскрытием сленговых словоформ на уровне лемм (`_expand_slang_lemmas`).
+   - `src/core/preprocess.py` — предобработка с кэшированием лемматизации `pymorphy3` (`@lru_cache(maxsize=50000)`), предкомпилированной нормализацией сленга (`_compile_slang_rules`) и раскрытием сленговых словоформ на уровне лемм (`_expand_slang_lemmas`).
    - `src/core/engine.py` — потокобезопасный `SentimentEngine` (`predict`, `predict_batch`, `explain`, `explain_vector` для `TfidfVectorizer`/`FeatureUnion` и калиброванных/ансамблевых моделей, `save_feedback`, `reload`, `get_info`).
-   - `src/core/trainer.py` — честное обучение через `Pipeline` + `StratifiedKFold(n_splits=10, shuffle=True, random_state=42)` с выбором алгоритма (`multinomial_nb`, `complement_nb`, `bernoulli_nb`, `logistic_regression`, `linear_svc`, `ensemble_nb_lr`), комбинированными признаками `Word + Char-wb` (`FeatureUnion`), калибровкой `CalibratedClassifierCV`, опциональными безопасными стоп-словами (`SAFE_STOPWORDS` / `use_stopwords`), фильтрацией нерусских строк при обучении (`filter_non_russian=True`), опциональным `data/stream_corpus.csv` и сохранением `models/metadata.json`.
-   - `src/preprocess.py` и `src/train.py` — обратно совместимые обёртки для CLI (с поддержкой флагов настройки обучения) и скриптов из `src/experiments/`.
+   - `src/core/trainer.py` — честное обучение через `Pipeline` + `StratifiedKFold` (один проход `cross_val_predict` с `n_jobs=4` для крупных корпусов) с выбором алгоритма (`multinomial_nb`, `complement_nb`, `bernoulli_nb`, `logistic_regression`, `linear_svc`, `ensemble_nb_lr`), комбинированными признаками `Word + Char-wb` (`FeatureUnion`), калибровкой `CalibratedClassifierCV`, опциональными безопасными стоп-словами (`SAFE_STOPWORDS` / `use_stopwords`), фильтрацией нерусских строк при обучении (`filter_non_russian=True`), приоритетной загрузкой `unified_corpus.csv` (или `external_corpus.csv`), опциональным `data/stream_corpus.csv` и сохранением `models/metadata.json`.
+   - `src/prepare_data.py` — воспроизводимый сбор базового `external_corpus.csv` (`12 000`) и полного объединённого корпуса `--unified` (`470 631` запись из 5 HF-датасетов).
+   - `src/preprocess.py` и `src/train.py` — обратно совместимые обёртки для CLI (с поддержкой флагов настройки обучения, включая `--cv-folds`) и скриптов из `src/experiments/`.
 
 2. **Потоковый адаптер (`src/streaming/`):**
    - `src/streaming/schemas.py` — модели и конфигурации потока (`StreamMessage`, `ScoredStreamMessage`, `FloodFilterConfig`, `AggregatorConfig`, `SpikeDetectorConfig`, `StreamScoringConfig`, `TimelinePoint`, `SpikeEvent`, `StreamSummary`, `StreamSnapshot`).
@@ -61,12 +62,13 @@
 
 ## 4. Текущие данные и метрики
 
-- **Корпус обучения (`12 614` очищенных русскоязычных записей; исходный корпус `12 719` минус `105` чисто английских строк при `filter_non_russian=True`):**
-  - `data/external_corpus.csv` (`12 000` записей: `7 500` из RuReviews + `4 500` из RuSentiTweet, строго по `4 000` на класс) — скрипт воспроизведения: `src/prepare_data.py`.
-  - Локальные наборы: `data/reviews.csv` (`303`), `data/Dataset.csv` (`600`), `data/extra_sentiment.csv` (`60`), `data/feedback.csv` (`4`), опциональный `data/stream_corpus.csv` (подхватывается автоматически при наличии).
+- **Корпус обучения (`471 350` уникальных русскоязычных записей; `negative: 157 156`, `neutral: 157 098`, `positive: 157 096`):**
+  - `data/unified_corpus.csv` (`470 631` сбалансированная запись из `k1tub/sentiment_dataset`, `MonoHime/ru_sentiment_dataset`, `psytechlab/RuSentiTweet`, `sagteam/cedr_v1`, `mteb/SentiRuEval2016`; `414.6 МБ`, в `.gitignore` вместе с `data/raw_datasets/`) — скрипт воспроизведения: `src/prepare_data.py --unified`.
+  - Базовый резервный корпус в Git: `data/external_corpus.csv` (`12 000` записей: `7 500` из RuReviews + `4 500` из RuSentiTweet, строго по `4 000` на класс) — используется автоматически, если `unified_corpus.csv` ещё не сгенерирован.
+  - Локальные наборы (приоритет при дедупликации `keep="last"`): `data/reviews.csv` (`303`), `data/Dataset.csv` (`600`), `data/extra_sentiment.csv` (`60`), `data/feedback.csv` (`4`), опциональный `data/stream_corpus.csv`.
   - Демо-лог для `Replay Mode`: `data/demo_stream_chat.jsonl` (`146` записей). Живые пользовательские логи в `data/logs/` исключены из Git через `.gitignore`.
-- **Текущая модель (`models/metadata.json`):** `MultinomialNB (Word+Char, Calibrated)` (`alpha=0.1`, `CalibratedClassifierCV(cv=5, method="sigmoid")`, `FeatureUnion` 25k word 1–2 + 35k char_wb 3–5, `vocab_size = 56990`), `10-Fold CV F1-macro = 0.6737 ± 0.0089` (`positive`: `0.7711`, `negative`: `0.6663`, `neutral`: `0.5838`); средняя калиброванная уверенность на русскоязычных сообщениях живого Twitch-лога — `60.05%` (`63.69%` на демо-логе).
-- **Бенчмарк 11 конфигураций (`src/experiments/benchmark.py`, `models/benchmark.json`, 5-Fold CV):**
+- **Текущая модель (`models/metadata.json`):** `MultinomialNB (Word+Char, Calibrated)` (`alpha=0.1`, `CalibratedClassifierCV(cv=5, method="sigmoid")`, `FeatureUnion` 35k word 1–2 + 45k char_wb 3–5, `vocab_size = 80000`, `nb_model.pkl = 18.32 МБ`, `vectorizer.pkl = 3.31 МБ`), `5-Fold CV F1-macro = 0.6658 ± 0.0017` (`positive`: `0.7142`, `negative`: `0.6741`, `neutral`: `0.6092`; по фолдам `[0.664, 0.668, 0.665, 0.668, 0.664]`). На 84 русских сообщениях живого Twitch-лога средняя уверенность составила `55.91%` (доминирование длинных отзывов в корпусе размывает вероятность коротких фраз; в тесте на 60k срезе `LogisticRegression` показала `63.3%`).
+- **Бенчмарк 11 конфигураций (базовый корпус `12k`, `src/experiments/benchmark.py`, `models/benchmark.json`, 5-Fold CV):**
   - `Ensemble MNB+LR (Word+Char)`: `F1 = 0.6818`, `Infer 1k = 77.41 мс`
   - `LogisticRegression (Word+Char)`: `F1 = 0.6786`, `Infer 1k = 77.13 мс`
   - `MultinomialNB (Word+Char, Cal)`: `F1 = 0.6719`, `Infer 1k = 102.13 мс`
@@ -78,7 +80,7 @@
   - `ComplementNB (alpha=1.0)`: `F1 = 0.6470`, `Infer 1k = 11.97 мс`
   - `ComplementNB (alpha=0.5)`: `F1 = 0.6435`, `Infer 1k = 11.99 мс`
   - `LinearSVC (C=1.0)`: `F1 = 0.6425`, `Infer 1k = 12.17 мс`
-- **Автотесты (`tests/`):** `51` тест (`pytest`) в `test_core.py`, `test_api.py`, `test_streaming.py`, `test_connectors.py`, `test_api_streaming.py`.
+- **Автотесты (`tests/`):** `53` теста (`pytest`) в `test_core.py`, `test_api.py`, `test_streaming.py`, `test_connectors.py`, `test_api_streaming.py`.
 
 ---
 
@@ -111,7 +113,7 @@ uv pip install -r requirements.txt -r requirements-dev.txt --python .venv
 ## 6. Следующие возможные шаги развития
 
 Потоковый адаптер (ветка «Анализ динамики сообщений трансляций в реальном времени»), калибровка вероятностей, комбинированные признаки `Word + Char-wb`, запись полных логов и расширенные настройки в UI/API уже реализованы. Дальнейшие направления (по приоритету):
-1. Накопление и разметка реальных логов трансляций (из `data/logs/` → `data/stream_corpus.csv` / `data/feedback.csv`) для дообучения доменной модели под живой чат.
+1. Доменная адаптация под живые чаты трансляций поверх собранного корпуса (сравнение/переобучение на `LogisticRegression` либо повышение веса коротких социальных доменов `RuSentiTweet`, `RuSentiment`, `cedr_twitter`, `Dataset.csv` и накопленных логов `data/logs/` → `data/stream_corpus.csv` / `data/feedback.csv`).
 2. Полировка UX по `ROADMAP.md` §1 (кнопки готовых тестовых примеров в 1 клик, экспорт в `.xlsx`, защита админ-кнопок переобучения паролем для публичного деплоя).
 3. Подключение дополнительных адаптеров поверх `src/api/` (`ROADMAP.md` §4: Telegram-бот, PostgreSQL + Celery) или аспектного анализа (`ROADMAP.md` §3).
 
@@ -119,4 +121,4 @@ uv pip install -r requirements.txt -r requirements-dev.txt --python .venv
 
 ## 7. Стартовый промпт для нового чата
 
-> Изучи файл `docs/05_handoff.md`, `ROADMAP.md` и структуру проекта. Продолжаем работу с текущего состояния репозитория: ядро (`src/core/`), потоковый адаптер (`src/streaming/`), FastAPI (`src/api/`), UI Streamlit (`app/`), калиброванная модель `MultinomialNB (Word+Char)` (`alpha=0.1`, `F1 = 0.6737`) и 51 автотест готовы. Следующий шаг — ...
+> Изучи файл `docs/05_handoff.md`, `ROADMAP.md` и структуру проекта. Продолжаем работу с текущего состояния репозитория: ядро (`src/core/`), потоковый адаптер (`src/streaming/`), FastAPI (`src/api/`), UI Streamlit (`app/`), сборщик объединённого корпуса (`src/prepare_data.py --unified`), калиброванная модель `MultinomialNB (Word+Char)` (`471 350` записей, `5-Fold CV F1 = 0.6658`) и 53 автотеста готовы. Следующий шаг — ...

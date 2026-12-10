@@ -1,5 +1,5 @@
 {
-  "trained_at": "2026-12-10T15:47:34.803500+00:00",
+  "trained_at": "2026-12-10T16:54:03.821370+00:00",
   "algorithm": "MultinomialNB (Word+Char, Calibrated)",
   "algorithm_key": "multinomial_nb",
   "calibrated": true,
@@ -10,8 +10,8 @@
   "filter_non_russian": true,
   "preprocessing_profile": "nb_default",
   "vectorizer_params": {
-    "max_features": 25000,
-    "char_max_features": 35000,
+    "max_features": 35000,
+    "char_max_features": 45000,
     "ngram_range": [
       1,
       2
@@ -25,47 +25,42 @@
     "use_char_ngrams": true,
     "use_stopwords": false
   },
-  "vocab_size": 56990,
-  "dataset_size": 12614,
+  "vocab_size": 80000,
+  "dataset_size": 471350,
   "class_distribution": {
-    "negative": 4247,
-    "neutral": 4192,
-    "positive": 4175
+    "negative": 157156,
+    "neutral": 157098,
+    "positive": 157096
   },
-  "cv_folds": 10,
+  "cv_folds": 5,
   "cv_random_state": 42,
-  "cv_f1_macro_mean": 0.6737,
-  "cv_f1_macro_std": 0.0089,
+  "cv_f1_macro_mean": 0.6658,
+  "cv_f1_macro_std": 0.0017,
   "cv_fold_scores": [
-    0.6607,
-    0.6632,
-    0.6588,
-    0.675,
-    0.6833,
-    0.6764,
-    0.6847,
-    0.6806,
-    0.6781,
-    0.6763
+    0.6642,
+    0.6682,
+    0.6647,
+    0.6676,
+    0.6644
   ],
   "per_class_metrics": {
     "negative": {
-      "precision": 0.6602,
-      "recall": 0.6725,
-      "f1": 0.6663,
-      "support": 4247
+      "precision": 0.6683,
+      "recall": 0.6801,
+      "f1": 0.6741,
+      "support": 157156
     },
     "neutral": {
-      "precision": 0.5723,
-      "recall": 0.5959,
-      "f1": 0.5838,
-      "support": 4192
+      "precision": 0.5715,
+      "recall": 0.6521,
+      "f1": 0.6092,
+      "support": 157098
     },
     "positive": {
-      "precision": 0.7958,
-      "recall": 0.7478,
-      "f1": 0.7711,
-      "support": 4175
+      "precision": 0.7816,
+      "recall": 0.6575,
+      "f1": 0.7142,
+      "support": 157096
     }
   },
   "confusion_matrix_labels": [
@@ -75,19 +70,19 @@
   ],
   "confusion_matrix": [
     [
-      2856,
-      1191,
-      200
+      106882,
+      37578,
+      12696
     ],
     [
-      1093,
-      2498,
-      601
+      38480,
+      102450,
+      16168
     ],
     [
-      377,
-      676,
-      3122
+      14571,
+      39234,
+      103291
     ]
   ]
 }

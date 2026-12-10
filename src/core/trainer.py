@@ -5,13 +5,14 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 import joblib
+import numpy as np
 import pandas as pd
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.ensemble import VotingClassifier
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import classification_report, confusion_matrix
-from sklearn.model_selection import StratifiedKFold, cross_val_predict, cross_val_score
+from sklearn.metrics import classification_report, confusion_matrix, f1_score
+from sklearn.model_selection import StratifiedKFold, cross_val_predict
 from sklearn.naive_bayes import BernoulliNB, ComplementNB, MultinomialNB
 from sklearn.pipeline import FeatureUnion, Pipeline
 from sklearn.svm import LinearSVC
@@ -62,8 +63,13 @@ def load_all_data(
     filter_non_russian: bool = True,
 ) -> pd.DataFrame:
     """Загружает, объединяет и дедуплицирует доступные датасеты и пользовательский фидбек."""
+    base_corpus = (
+        "unified_corpus.csv"
+        if (Path(data_dir) / "unified_corpus.csv").is_file()
+        else "external_corpus.csv"
+    )
     sources = [
-        "external_corpus.csv",
+        base_corpus,
         "reviews.csv",
         "Dataset.csv",
         "extra_sentiment.csv",
@@ -269,9 +275,16 @@ def train_model(
     ])
 
     cv = StratifiedKFold(n_splits=effective_splits, shuffle=True, random_state=random_state)
-    print(f"\nЧестная {effective_splits}-фолдовая стратифицированная кросс-валидация (Pipeline)...")
-    scores = cross_val_score(pipeline, X, y, cv=cv, scoring="f1_macro")
-    oof_preds = cross_val_predict(pipeline, X, y, cv=cv)
+    cv_jobs = min(effective_splits, 4) if len(df) >= 20000 else 1
+    print(f"\nЧестная {effective_splits}-фолдовая стратифицированная кросс-валидация (Pipeline, n_jobs={cv_jobs})...")
+    oof_preds = cross_val_predict(pipeline, X, y, cv=cv, n_jobs=cv_jobs)
+    scores = np.array(
+        [
+            f1_score(y.iloc[test_idx], oof_preds[test_idx], average="macro")
+            for _, test_idx in cv.split(X, y)
+        ],
+        dtype=float,
+    )
 
     labels_sorted = sorted(class_distribution.keys())
     report_dict = classification_report(
